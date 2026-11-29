@@ -6,7 +6,6 @@ use App\Models\DocumentVersion;
 use App\Models\Project;
 use App\Models\User;
 use App\Support\ArtifactPublisher;
-use App\Support\ChartPage;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
