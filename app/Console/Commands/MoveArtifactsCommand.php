@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\Document;
 use App\Models\DocumentVersion;
+use App\Support\DarkFigure;
 use App\Support\PlotDescription;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Storage;
@@ -98,7 +99,7 @@ class MoveArtifactsCommand extends Command
             return $disk->allFiles($version->disk_path);
         }
 
-        $sidecars = array_filter([$version->representationPath(), PlotDescription::path($version)], fn (?string $path) => $path !== null && $disk->exists($path));
+        $sidecars = array_filter([$version->representationPath(), PlotDescription::path($version), DarkFigure::path($version, 'light'), DarkFigure::path($version, 'dark')], fn (?string $path) => $path !== null && $disk->exists($path));
 
         return array_values([$version->disk_path, ...$sidecars]);
     }

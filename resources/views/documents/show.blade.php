@@ -98,10 +98,22 @@
     @endif
     @endunless
     @if ($preview['type'] === 'image' && ! $liveFigure)
-        <main class="grow overflow-auto {{ $embedded ? 'bg-white px-4 py-6 sm:px-8 sm:py-8' : 'px-4 pb-8 pt-8 sm:px-6 sm:pt-10' }}">
-            {{-- Figures assume a white background, so they sit on a white card in both themes --}}
-            <figure class="mx-auto {{ $embedded ? 'w-full' : 'w-fit' }} max-w-full bg-white {{ $embedded ? '' : 'rounded-xl border border-slate-200 p-3 shadow-sm dark:border-slate-700' }}">
-                <img src="{{ $version->contentUrl() }}" alt="{{ $embedded ? ($version->original_filename ?? 'Published figure') : $document->title }}" class="mx-auto block h-auto {{ $embedded ? 'w-full max-w-3xl' : 'max-h-[80vh] w-auto max-w-full' }}">
+        @php
+            // An SVG figure's display copies follow the theme; other figures assume a white page and keep a white card
+            $darkFigure = $version->figureUrl('dark');
+            $figureAlt = $embedded ? ($version->original_filename ?? 'Published figure') : $document->title;
+            $figureSize = $embedded ? 'w-full max-w-3xl' : 'max-h-[80vh] w-auto max-w-full';
+            $figureBackground = $darkFigure ? 'bg-white dark:bg-slate-800' : 'bg-white';
+        @endphp
+        <main class="grow overflow-auto {{ $embedded ? ($darkFigure ? 'bg-white dark:bg-slate-950' : 'bg-white').' px-4 py-6 sm:px-8 sm:py-8' : 'px-4 pb-8 pt-8 sm:px-6 sm:pt-10' }}">
+            <figure class="mx-auto {{ $embedded ? 'w-full' : 'w-fit' }} max-w-full {{ $embedded && $darkFigure ? '' : $figureBackground }} {{ $embedded ? '' : 'rounded-xl border border-slate-200 p-3 shadow-sm dark:border-slate-700' }}">
+                @if ($darkFigure)
+                    {{-- Lazy, so only the copy the theme shows loads --}}
+                    <img data-figure="light" src="{{ $version->figureUrl('light') }}" alt="{{ $figureAlt }}" loading="lazy" class="mx-auto block h-auto dark:hidden {{ $figureSize }}">
+                    <img data-figure="dark" src="{{ $darkFigure }}" alt="{{ $figureAlt }}" loading="lazy" class="mx-auto hidden h-auto dark:block {{ $figureSize }}">
+                @else
+                    <img src="{{ $version->contentUrl() }}" alt="{{ $figureAlt }}" class="mx-auto block h-auto {{ $figureSize }}">
+                @endif
             </figure>
         </main>
     @elseif ($preview['type'] === 'frame')

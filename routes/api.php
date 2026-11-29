@@ -63,6 +63,9 @@ Route::middleware('throttle:embed')->group(function () {
             ->where(['key' => '[A-Za-z0-9]+', 'number' => '[0-9]{1,9}'])->name('version');
         Route::get('/artifacts/{key}/versions/{number}/image', [EmbedController::class, 'image'])
             ->where(['key' => '[A-Za-z0-9]+', 'number' => '[0-9]{1,9}'])->name('image');
+        // An SVG figure's display copies: light (transparent) and dark
+        Route::get('/artifacts/{key}/versions/{number}/image/{theme}', [EmbedController::class, 'image'])
+            ->where(['key' => '[A-Za-z0-9]+', 'number' => '[0-9]{1,9}', 'theme' => 'light|dark'])->name('image.theme');
     });
     Route::get('/oembed', [EmbedController::class, 'oembed'])->name('embed.oembed');
 });

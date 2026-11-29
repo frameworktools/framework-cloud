@@ -186,13 +186,14 @@ class ArtifactObjectsTest extends TestCase
             ->assertSee('Histogram of mass');
     }
 
-    public function test_svg_figures_show_as_images_on_a_white_card(): void
+    public function test_svg_figures_show_as_their_light_and_dark_copies(): void
     {
         $version = $this->publish('r-ggplot.svg', 'figure.svg');
 
         $this->assertSame('image', $version->kind);
         $this->get($version->url())->assertOk()
-            ->assertSee('<img src="'.e($version->contentUrl()).'"', false)
+            ->assertSee('<img data-figure="light" src="'.e($version->figureUrl('light')).'"', false)
+            ->assertSee('<img data-figure="dark" src="'.e($version->figureUrl('dark')).'"', false)
             ->assertDontSee('<iframe', false)
             ->assertSee('Download figure.svg');
     }

@@ -93,10 +93,14 @@ All routes are public and stateless, set no cookies, and respond with `Access-Co
 | `GET /api/embed/v1/artifacts/{key}` | Embed document for the newest version |
 | `GET /api/embed/v1/artifacts/{key}/versions/{n}` | Embed document for version `n` |
 | `GET /api/embed/v1/artifacts/{key}/versions/{n}/image` | Figure file for an image artifact |
+| `GET /api/embed/v1/artifacts/{key}/versions/{n}/image/light` | Light display copy of an SVG figure |
+| `GET /api/embed/v1/artifacts/{key}/versions/{n}/image/dark` | Dark display copy of an SVG figure |
 | `GET /api/oembed?url={artifact link}&format=json` | oEmbed 1.0 `photo` or `link` response |
 | `GET /.well-known/framework.json` | Discovery document |
 
 Artifacts that cannot be embedded and artifacts that do not exist return the same `404` response with `Cache-Control: no-store`. Embed documents for a named version send `Cache-Control: public, max-age=3600`. Embed documents for the newest version send `Cache-Control: public, max-age=300`. Resolve and oEmbed responses use `max-age=3600` when the `url` parameter names a version and `max-age=300` otherwise. On framework.pub, the image route answers with a redirect that sends `max-age=300`, so a takedown reaches cached redirects within five minutes. Each IP address can make up to 300 requests per minute across all embed routes.
+
+An SVG figure's `image` can include `light_url` and `dark_url`. Cloud writes these display copies when the figure is published. The light copy is the figure without its white background. The dark copy redraws greys and black as light ink, removes white panels, and lifts dark colors, so it reads on black, charcoal, or brown pages. Show `light_url` on light pages and `dark_url` on dark pages. `url` is still the figure as published. Documents without the two URLs show `url` on every page.
 
 Version URLs and `image.url` remain stable for the life of the artifact. On framework.pub, `image.url` redirects to a short-lived signed URL on `content.framework.pub`. Store and reference `image.url` itself. The signed redirect target expires.
 
@@ -135,7 +139,7 @@ An embed document uses the `framework.embed/v1` schema:
 | `kind` | `model`, `table`, `test`, `code_snippet`, `dag`, `tree`, `image`, `vega-lite`, or `page`. Renderers treat unknown values as `page`. |
 | `data` | The `framework.artifact/v1` representation for `model`, `table`, `test`, `code_snippet`, `dag`, and `tree`. See [Artifact representation](artifact-representation.md). |
 | `spec` | Vega-Lite specification for `vega-lite`. Only charts with inline data embed as `vega-lite`. Charts that load external URLs for data, images, or links embed as `page`. A figure published with a phiz plot description embeds its compiled chart, without a background, colors, or fonts for the page's text and axes. |
-| `image` | Object with `url`, `content_type`, `width`, and `height` for `image`. A `vega-lite` document of a figure published with a plot description also has `image`, the figure itself, as its fallback. Otherwise `image` is `null` for `vega-lite`. `width` and `height` may be `null`. |
+| `image` | Object with `url`, `content_type`, `width`, and `height` for `image`. A `vega-lite` document of a figure published with a plot description also has `image`, the figure itself, as its fallback. Otherwise `image` is `null` for `vega-lite`. `width` and `height` may be `null`. An SVG figure also has `light_url` and `dark_url`, described below. |
 | `key`, `version`, `latest_version` | The artifact's key, this document's version number, and the newest version number. A stored integration can compare `version` with `latest_version` to offer an update. |
 | `alt` | One-sentence text description for screen readers and image alt text. |
 | `url` | Reader page URL for this version. |

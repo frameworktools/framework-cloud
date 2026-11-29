@@ -72,17 +72,33 @@ class ContentWorker
         return self::link(['k' => $path, 't' => 'text/html; charset=utf-8', 'c' => 'chart'], 'chart.html');
     }
 
+    /** An SVG figure's light or dark display copy (DarkFigure), shown in place like the figure. */
+    public static function figure(DocumentVersion $version, string $theme): string
+    {
+        return self::link(['k' => DarkFigure::path($version, $theme), 't' => 'image/svg+xml'], self::figureName($version, $theme));
+    }
+
     /**
      * An image artifact's figure for other sites to hotlink: public caching,
      * cross-origin, no download name, and a sandbox so an SVG runs nothing.
+     * With a theme, the figure's light or dark display copy.
      */
-    public static function embedImage(DocumentVersion $version): string
+    public static function embedImage(DocumentVersion $version, ?string $theme = null): string
     {
         $type = strtolower(trim(explode(';', (string) $version->content_type)[0])) ?: 'application/octet-stream';
         $bucket = self::EMBED_BUCKET_SECONDS;
         $expires = intdiv(now()->timestamp, $bucket) * $bucket + 2 * $bucket;
+        if ($theme !== null) {
+            return self::link(['k' => DarkFigure::path($version, $theme), 't' => 'image/svg+xml', 'c' => 'embed'], self::figureName($version, $theme), $expires);
+        }
 
         return self::link(['k' => $version->disk_path, 't' => $type, 'c' => 'embed'], $version->contentFilename(), $expires);
+    }
+
+    /** A display copy's name in its link: the figure's, marked light or dark. */
+    public static function figureName(DocumentVersion $version, string $theme): string
+    {
+        return pathinfo($version->contentFilename(), PATHINFO_FILENAME).'.'.$theme.'.svg';
     }
 
     /** A download of an object in the Worker's bucket, saved under its name. */

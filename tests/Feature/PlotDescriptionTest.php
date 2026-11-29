@@ -49,7 +49,8 @@ class PlotDescriptionTest extends TestCase
     /** The artifact page's own figure, as opposed to other images such as the share dialog's QR code. */
     private function figureTag(DocumentVersion $version): string
     {
-        return '<img src="'.e($version->contentUrl()).'"';
+        // An SVG figure shows its display copies, the light one first
+        return ($light = $version->figureUrl('light')) !== null ? '<img data-figure="light" src="'.e($light).'"' : '<img src="'.e($version->contentUrl()).'"';
     }
 
     private function embed(DocumentVersion $version): TestResponse
