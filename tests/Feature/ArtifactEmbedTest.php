@@ -134,13 +134,25 @@ class ArtifactEmbedTest extends TestCase
                 'rows' => array_map(fn ($id) => [$id], $ids), 'columns' => [['name' => 'id', 'type' => 'number']]]]];
         $response = $this->embed($this->publish(json_encode($artifact), [], 'slice.json'))->assertOk()
             ->assertJsonCount(25, 'data.tables.0.rows')
-            ->assertJsonPath('data.tables.0.slice', ['first' => 20, 'last' => 5])
-            ->assertJsonPath('data.tables.0.rows.19', [20])
-            ->assertJsonPath('data.tables.0.rows.20', [996])
+            ->assertJsonPath('data.tables.0.slice', ['first' => 13, 'last' => 12])
+            ->assertJsonPath('data.tables.0.rows.12', [13])
+            ->assertJsonPath('data.tables.0.rows.13', [989])
+            ->assertJsonPath('data.tables.0.rows.24', [1000])
             ->assertJsonPath('data.tables.0.row_count', 1000);
-        $this->assertStringEndsWith('Showing the first 20 and last 20 of 1,000 rows.', $response->json('alt'));
+        $this->assertStringEndsWith('Showing the first 13 and last 12 of 1,000 rows.', $response->json('alt'));
 
-        $artifact['tables'][0] = [...$artifact['tables'][0], 'row_count' => 0, 'rows' => [], 'slice' => ['first' => 0]];
+        // A long first part leaves room for the last rows, and the alt text names what the embed holds
+        $ids = [...range(1, 30), ...range(91, 100)];
+        $artifact['tables'][0] = [...$artifact['tables'][0], 'row_count' => 40, 'total_rows' => 100, 'slice' => ['first' => 30, 'last' => 10], 'rows' => array_map(fn ($id) => [$id], $ids)];
+        $long = $this->embed($this->publish(json_encode($artifact), [], 'long.json'))->assertOk()
+            ->assertJsonCount(25, 'data.tables.0.rows')
+            ->assertJsonPath('data.tables.0.slice', ['first' => 15, 'last' => 10])
+            ->assertJsonPath('data.tables.0.rows.14', [15])
+            ->assertJsonPath('data.tables.0.rows.15', [91])
+            ->assertJsonPath('data.tables.0.rows.24', [100]);
+        $this->assertStringEndsWith('Showing the first 15 and last 10 of 100 rows.', $long->json('alt'));
+
+        $artifact['tables'][0] = [...$artifact['tables'][0], 'row_count' => 0, 'total_rows' => 1000, 'rows' => [], 'slice' => ['first' => 0]];
         $profile = $this->embed($this->publish(json_encode($artifact), [], 'profile.json'))->assertOk()
             ->assertJsonCount(0, 'data.tables.0.rows')->assertJsonPath('data.tables.0.row_count', 1000);
         $this->assertStringEndsWith('Rows were not published.', $profile->json('alt'));

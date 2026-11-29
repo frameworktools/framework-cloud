@@ -2,6 +2,7 @@ import { displayValue, mountTable, shownRows } from './artifact-reader.js';
 
 const labels = { term: 'Term', estimate: 'Estimate', std_error: 'Std. error', statistic: 'Test statistic', p_value: 'p-value', conf_low: 'CI lower', conf_high: 'CI upper' };
 const el = (tag, text, cls) => { const node = document.createElement(tag); if (text !== undefined && text !== null) node.textContent = String(text); if (cls) node.className = cls; return node; };
+export { profileNotice };
 export function safeArtifactUrl(value) {
     if (typeof value !== 'string' || !value || /[\u0000-\u001f\\]/.test(value) || value.startsWith('//') || value !== value.trim() || value.split(/[?#]/)[0].split('/').includes('..')) return null;
     if (/^[a-z][a-z\d+.-]*:/i.test(value) && !/^https?:/i.test(value)) return null;
@@ -16,7 +17,7 @@ function tableView(table, index, model, full = null) {
     // A profile alone: the counts and column summaries, with no rows
     if (table.slice && table.rows.length === 0) {
         const total = table.total_rows ?? table.row_count ?? 0;
-        section.append(header, el('p', `Rows were not published. Column summaries cover all ${total.toLocaleString('en-US')} ${total === 1 ? 'row' : 'rows'}.`, 'fw-notice'));
+        section.append(header, el('p', profileNotice(table, total), 'fw-notice'));
         if (!model) section.append(...profiles(table));
         return section;
     }
@@ -45,11 +46,21 @@ function tableView(table, index, model, full = null) {
     mountTable(section);
     return section;
 }
+const summarized = table => table.columns.filter(column => column.summary && typeof column.summary === 'object');
+const rowWord = total => `${total.toLocaleString('en-US')} ${total === 1 ? 'row' : 'rows'}`;
+// A profile's notice claims summaries only for the columns that have them
+function profileNotice(table, total) {
+    const count = summarized(table).length; const columns = table.column_count ?? table.columns.length;
+    if (count === 0) return 'Rows and column summaries were not published.';
+    if (count < columns) return `Rows were not published. Summaries of ${count.toLocaleString('en-US')} of ${columns.toLocaleString('en-US')} columns cover all ${rowWord(total)}.`;
+    return `Rows were not published. Column summaries cover all ${rowWord(total)}.`;
+}
 function profiles(table) {
-    const summaries = table.columns.filter(column => column.summary && typeof column.summary === 'object');
+    const summaries = summarized(table);
     if (!summaries.length) return [];
     const total = table.total_rows ?? table.row_count ?? table.rows.length;
-    const details = el('details', null, 'fw-profiles'); details.append(el('summary', `Column summaries over all ${total.toLocaleString('en-US')} ${total === 1 ? 'row' : 'rows'}`));
+    const columns = table.column_count ?? table.columns.length;
+    const details = el('details', null, 'fw-profiles'); details.append(el('summary', `Column summaries${summaries.length < columns ? ` of ${summaries.length.toLocaleString('en-US')} of ${columns.toLocaleString('en-US')} columns` : ''} over all ${rowWord(total)}`));
     for (const column of summaries) {
         const block = el('section'); block.append(el('h3', column.label ?? column.name));
         const stats = el('table'); for (const [name, value] of Object.entries(column.summary)) {

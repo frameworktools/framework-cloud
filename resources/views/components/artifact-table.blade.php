@@ -32,7 +32,19 @@
         <h2 id="{{ $id }}-title" class="font-semibold text-slate-900 dark:text-slate-100">{{ $table['title'] ?? 'Table' }}</h2>
         <p class="mt-1 font-mono text-xs tabular-nums text-slate-500 dark:text-slate-400">{{ number_format($rowCount) }} {{ $rowCount === 1 ? 'row' : 'rows' }} × {{ number_format($columnCount) }} {{ $columnCount === 1 ? 'column' : 'columns' }}</p>
     </div>
-    <p class="border-t border-slate-200 px-4 py-3 text-xs text-slate-600 dark:border-slate-700 dark:text-slate-300">Rows were not published. Column summaries cover all {{ number_format($rowCount) }} {{ $rowCount === 1 ? 'row' : 'rows' }}.</p>
+    @php
+        $summarized = count(array_filter($columns, fn ($column) => ! empty($column['summary'])));
+        $rowWord = number_format($rowCount).' '.($rowCount === 1 ? 'row' : 'rows');
+    @endphp
+    <p class="border-t border-slate-200 px-4 py-3 text-xs text-slate-600 dark:border-slate-700 dark:text-slate-300">
+        @if ($summarized === 0)
+            Rows and column summaries were not published.
+        @elseif ($summarized < $columnCount)
+            Rows were not published. Summaries of {{ number_format($summarized) }} of {{ number_format($columnCount) }} columns cover all {{ $rowWord }}.
+        @else
+            Rows were not published. Column summaries cover all {{ $rowWord }}.
+        @endif
+    </p>
 </section>
 @else
 <section data-artifact-table data-model-table="{{ $model ? 'true' : 'false' }}" class="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800" aria-labelledby="{{ $id }}-title">

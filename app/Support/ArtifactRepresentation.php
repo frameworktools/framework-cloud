@@ -18,6 +18,9 @@ class ArtifactRepresentation
 
     private const MAX_STRING = 10000;
 
+    /** The largest integer JavaScript holds exactly: 2^53 - 1. */
+    private const MAX_SAFE = 9_007_199_254_740_991;
+
     public const ROLES = ['coefficients', 'random_effects', 'importance', 'smooth_terms', 'anova', 'priors', 'data'];
 
     private const MODEL_FIELDS = ['type', 'family', 'link', 'response', 'exponentiate'];
@@ -27,8 +30,10 @@ class ArtifactRepresentation
     private const VARIABLE_TYPES = ['number', 'categorical', 'boolean', 'date', 'datetime', 'string'];
 
     /**
-     * Rows cut to at most $limit, keeping a slice's shape: the first rows
-     * come first, then as many of the last rows as fit. A table without a
+     * Rows cut to at most $limit. A slice of first and last rows keeps both
+     * ends: up to half the limit (rounded up) from the first rows, the rest
+     * from the end of the last rows, and more first rows when the last part
+     * is short. The slice is rewritten to the rows kept. A table without a
      * slice keeps its first rows.
      *
      * @return array{0: list<array>, 1: ?array{first: int, last: int}}
@@ -38,11 +43,28 @@ class ArtifactRepresentation
         if (count($rows) <= $limit) {
             return [$rows, $slice];
         }
-        $first = min($slice['first'] ?? count($rows), $limit);
-        $last = min($slice['last'] ?? 0, $limit - $first);
+        if ($slice === null) {
+            return [array_slice($rows, 0, $limit), null];
+        }
+        [$first, $last] = self::cutCounts($slice['first'], $slice['last'], $limit);
         $kept = array_merge(array_slice($rows, 0, $first), $last > 0 ? array_slice($rows, -$last) : []);
 
-        return [$kept, $slice === null && $last === 0 ? null : ['first' => $first, 'last' => $last]];
+        return [$kept, ['first' => $first, 'last' => $last]];
+    }
+
+    /**
+     * The first and last counts a slice keeps under a row limit; see cut().
+     *
+     * @return array{0: int, 1: int}
+     */
+    public static function cutCounts(int $first, int $last, int $limit): array
+    {
+        if ($first + $last <= $limit) {
+            return [$first, $last];
+        }
+        $keepFirst = $last === 0 ? $limit : min($first, max((int) ceil($limit / 2), $limit - $last));
+
+        return [$keepFirst, min($last, $limit - $keepFirst)];
     }
 
     /**
@@ -88,7 +110,8 @@ class ArtifactRepresentation
         }
         $first = $slice['first'] ?? 0;
         $last = $slice['last'] ?? 0;
-        if ($first + $last !== $rowCount || $totalRows < $first + $last) {
+        // Counts past 2^53 - 1 would lose digits in the JavaScript readers
+        if ($first + $last !== $rowCount || $totalRows < $first + $last || $first > self::MAX_SAFE || $last > self::MAX_SAFE) {
             return false;
         }
 
@@ -165,7 +188,7 @@ class ArtifactRepresentation
             // A data file sends its first rows and says how many it has in all
             $totalRows = $table['row_count'];
             if (array_key_exists('total_rows', $table)) {
-                if (! is_int($table['total_rows']) || $table['total_rows'] < $table['row_count']) {
+                if (! is_int($table['total_rows']) || $table['total_rows'] < $table['row_count'] || $table['total_rows'] > self::MAX_SAFE) {
                     return null;
                 }
                 $totalRows = $table['total_rows'];
