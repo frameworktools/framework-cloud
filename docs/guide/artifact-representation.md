@@ -52,6 +52,7 @@ Fields marked optional may be absent. Unknown fields may appear within `v1` and 
   "precision_note": null,
   "row_count": 60,
   "column_count": 2,
+  "slice": null,
   "truncated": true
 }
 ```
@@ -61,8 +62,9 @@ Fields marked optional may be absent. Unknown fields may appear within `v1` and 
 | `title` | Table title, used as the caption. |
 | `role` | `coefficients`, `random_effects`, `importance`, `smooth_terms`, `anova`, `priors`, `data`, or `null`. |
 | `columns` | Up to 50 columns, each with `name` and `type`, and optionally `label` and `summary`. |
-| `rows` | Rows as arrays in column order. Embed documents send the first 25 rows. |
+| `rows` | Rows as arrays in column order. Embed documents send the first 25 rows, or both ends of a `slice`. |
 | `row_count` | Rows in the full table. |
+| `slice` | `{"first", "last"}` when the publisher sent part of a data frame: its first rows, its last rows, or both, in that order. `{"first": 0, "last": 0}` is a column profile with no rows. `null` otherwise. |
 | `column_count` | Columns in the full table, which may exceed the columns sent. |
 | `precision_note` | A note when large integers were converted to text, otherwise `null`. |
 | `truncated` | `true` when rows, columns, or strings were cut. |

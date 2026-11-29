@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { compareValues, displayValue, tablePage, tableCsv } from '../../resources/js/artifact-reader.js';
+import { compareValues, displayValue, shownRows, tablePage, tableCsv } from '../../resources/js/artifact-reader.js';
 
 const table = {
     columns: [{ name: 'term', type: 'string' }, { name: 'estimate', type: 'number' }],
@@ -71,4 +71,20 @@ test('p-values that round to zero read as below the precision', async () => {
     assert.ok(isPValueColumn('p_value'));
     assert.ok(isPValueColumn('p.value'));
     assert.ok(!isPValueColumn('estimate'));
+});
+
+test('a slice of first and last rows names both ends and puts a gap between them in published order', () => {
+    const sliced = { columns: [{ name: 'id', type: 'number' }], rows: [[1], [2], [3], [98], [99], [100]], row_count: 6, total_rows: 100, slice: { first: 3, last: 3 } };
+    assert.equal(shownRows(sliced), 'the first 3 and last 3 of 100 rows');
+    assert.equal(tablePage(sliced).gap, 3);
+    assert.equal(tablePage(sliced, { pageSize: 2 }).gap, -1);
+    assert.equal(tablePage(sliced, { pageSize: 2, page: 1 }).gap, 1);
+    assert.equal(tablePage(sliced, { sortColumn: 0 }).gap, -1);
+    assert.equal(tablePage(sliced, { query: '9' }).gap, -1);
+    assert.equal(shownRows({ ...sliced, rows: [[96], [97], [98], [99], [100]], slice: { last: 5 } }), 'the last 5 of 100 rows');
+    assert.equal(tablePage({ ...sliced, slice: { last: 6 } }).gap, -1);
+    assert.equal(shownRows({ ...sliced, slice: { first: 6 } }), 'the first 6 of 100 rows');
+    assert.equal(shownRows({ ...sliced, slice: undefined }), 'the first 6 of 100 rows');
+    assert.equal(shownRows({ ...sliced, rows: [], slice: { first: 0 } }), null);
+    assert.equal(shownRows({ ...sliced, total_rows: 6 }), null);
 });

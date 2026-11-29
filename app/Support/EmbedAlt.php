@@ -86,7 +86,14 @@ class EmbedAlt
             : implode(' and ', $names);
         $summary = 'Table with '.number_format($rows).' '.Str::plural('row', $rows).' and '.number_format($columns).' '.Str::plural('column', $columns);
 
-        return $list === '' ? $summary.'.' : $summary.': '.$list.'.';
+        $text = $list === '' ? $summary.'.' : $summary.': '.$list.'.';
+        // A published slice says which rows it holds
+        if (is_array($table['slice'] ?? null)) {
+            $shown = ArtifactRepresentation::shownRows($table);
+            $text .= $table['rows'] === [] ? ' Rows were not published.' : ($shown === null ? '' : ' Showing '.$shown.'.');
+        }
+
+        return $text;
     }
 
     private static function test(array $data): ?string

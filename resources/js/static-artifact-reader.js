@@ -1,4 +1,4 @@
-import { displayValue, mountTable } from './artifact-reader.js';
+import { displayValue, mountTable, shownRows } from './artifact-reader.js';
 
 const labels = { term: 'Term', estimate: 'Estimate', std_error: 'Std. error', statistic: 'Test statistic', p_value: 'p-value', conf_low: 'CI lower', conf_high: 'CI upper' };
 const el = (tag, text, cls) => { const node = document.createElement(tag); if (text !== undefined && text !== null) node.textContent = String(text); if (cls) node.className = cls; return node; };
@@ -13,6 +13,13 @@ function tableView(table, index, model, full = null) {
     const header = el('header'); const intro = el('div'); const id = `fw-table-${index}`;
     const title = el('h2', table.title || 'Table'); title.id = id; section.setAttribute('aria-labelledby', id);
     intro.append(title, el('p', `${table.total_rows ?? table.row_count ?? table.rows.length} rows × ${table.columns.length} columns`, 'fw-number fw-muted')); header.append(intro);
+    // A profile alone: the counts and column summaries, with no rows
+    if (table.slice && table.rows.length === 0) {
+        const total = table.total_rows ?? table.row_count ?? 0;
+        section.append(header, el('p', `Rows were not published. Column summaries cover all ${total.toLocaleString('en-US')} ${total === 1 ? 'row' : 'rows'}.`, 'fw-notice'));
+        if (!model) section.append(...profiles(table));
+        return section;
+    }
     const searchLabel = el('label'); searchLabel.append(el('span', 'Search table', 'fw-sr-only'));
     const search = el('input'); search.type = 'search'; search.placeholder = 'Search these rows'; search.dataset.tableSearch = ''; searchLabel.append(search); header.append(searchLabel);
     const scroll = el('div', null, 'fw-scroll'); const grid = el('table'); const thead = el('thead'); const head = el('tr');
@@ -31,21 +38,26 @@ function tableView(table, index, model, full = null) {
     const sizeLabel = el('label', 'Rows per page '); const size = el('select'); size.dataset.tableSize = ''; for (const value of [25, 50, 100]) { const option = el('option', value); option.value = String(value); size.append(option); } sizeLabel.append(size); controls.append(sizeLabel);
     for (const [caption, marker] of [['Previous', 'tablePrevious'], ['Next', 'tableNext']]) { const button = el('button', caption); button.type = 'button'; button.dataset[marker] = ''; controls.append(button); }
     footer.append(controls); const data = el('script'); data.type = 'application/json'; data.dataset.tableValues = ''; data.textContent = JSON.stringify(table);
-    section.append(header); if (partial) section.append(el('p', `Showing the first ${table.rows.length.toLocaleString()} of ${(table.total_rows ?? table.row_count ?? table.rows.length).toLocaleString()} rows. ${full ? `Search and sorting apply to these rows. ${full.label} downloads every row.` : 'Search, sorting, and Download CSV use these rows.'}`, 'fw-notice'));
+    const shown = shownRows(table);
+    section.append(header); if (partial && shown) section.append(el('p', `Showing ${shown}. ${full ? `Search and sorting apply to these rows. ${full.label} downloads every row.` : 'Search, sorting, and Download CSV use these rows.'}`, 'fw-notice'));
     section.append(scroll, footer, data);
-    const summaries = table.columns.filter(column => column.summary && typeof column.summary === 'object');
-    if (!model && summaries.length) {
-        const details = el('details', null, 'fw-profiles'); details.append(el('summary', 'Column summaries'));
-        for (const column of summaries) {
-            const block = el('section'); block.append(el('h3', column.label ?? column.name));
-            const stats = el('table'); for (const [name, value] of Object.entries(column.summary)) {
-                if (value !== null && typeof value === 'object') continue;
-                const row = el('tr'); row.append(el('th', name.replaceAll('_', ' ')), numberCell(value)); stats.append(row);
-            } block.append(stats); details.append(block);
-        } section.append(details);
-    }
+    if (!model) section.append(...profiles(table));
     mountTable(section);
     return section;
+}
+function profiles(table) {
+    const summaries = table.columns.filter(column => column.summary && typeof column.summary === 'object');
+    if (!summaries.length) return [];
+    const total = table.total_rows ?? table.row_count ?? table.rows.length;
+    const details = el('details', null, 'fw-profiles'); details.append(el('summary', `Column summaries over all ${total.toLocaleString('en-US')} ${total === 1 ? 'row' : 'rows'}`));
+    for (const column of summaries) {
+        const block = el('section'); block.append(el('h3', column.label ?? column.name));
+        const stats = el('table'); for (const [name, value] of Object.entries(column.summary)) {
+            if (value !== null && typeof value === 'object') continue;
+            const row = el('tr'); row.append(el('th', name.replaceAll('_', ' ')), numberCell(value)); stats.append(row);
+        } block.append(stats); details.append(block);
+    }
+    return [details];
 }
 function metricView(metrics) {
     const section = el('section', null, 'fw-metrics'); section.append(el('h2', 'Model summary'));
