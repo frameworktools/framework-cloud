@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\DocumentVersion;
 use App\Support\ArtifactEmbed;
 use App\Support\ContentWorker;
+use App\Support\DarkFigure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -67,30 +68,32 @@ class EmbedController extends Controller
     /**
      * An image artifact's figure, also the fallback of a figure drawn live. Where the content Worker serves files, this
      * answers with a redirect to a signed Worker link, so the bytes never pass
-     * through the app; the URL in the embed document stays stable.
+     * through the app; the URL in the embed document stays stable. With a theme, an SVG figure's light
+     * or dark display copy (DarkFigure).
      */
-    public function image(string $key, int $number): JsonResponse|RedirectResponse|StreamedResponse
+    public function image(string $key, int $number, ?string $theme = null): JsonResponse|RedirectResponse|StreamedResponse
     {
         $document = ArtifactEmbed::byKey($key);
         $version = $document?->flattenedAway($number) ? $document->latestVersion() : $document?->findVersion($number);
-        if ($version === null || ! ArtifactEmbed::hasImage($version)) {
+        if ($version === null || ! ArtifactEmbed::hasImage($version) || ($theme !== null && ! DarkFigure::has($version))) {
             return self::notFound();
         }
         if (ContentWorker::enabled($version)) {
-            return redirect()->away(ContentWorker::embedImage($version))->withHeaders([
+            return redirect()->away(ContentWorker::embedImage($version, $theme))->withHeaders([
                 'Access-Control-Allow-Origin' => '*',
                 // The signed link lives at least an hour; a takedown reaches cached redirects within five minutes
                 'Cache-Control' => 'public, max-age='.self::LATEST_MAX_AGE,
             ]);
         }
         $disk = Storage::disk($version->disk());
-        if (! $disk->exists($version->entryPath())) {
+        $path = $theme === null ? $version->entryPath() : DarkFigure::path($version, $theme);
+        if (! $disk->exists($path)) {
             return self::notFound();
         }
 
         // Without the Worker (self-hosted servers), the app sends the file, as its reader page does
-        return $disk->response($version->entryPath(), $version->contentFilename(), [
-            'Content-Type' => ArtifactEmbed::contentType($version),
+        return $disk->response($path, $theme === null ? $version->contentFilename() : ContentWorker::figureName($version, $theme), [
+            'Content-Type' => $theme === null ? ArtifactEmbed::contentType($version) : 'image/svg+xml',
             'Access-Control-Allow-Origin' => '*',
             'Cross-Origin-Resource-Policy' => 'cross-origin',
             'X-Content-Type-Options' => 'nosniff',

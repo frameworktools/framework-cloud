@@ -133,6 +133,8 @@ Route::get('d/{key}/versions/{number}/share.png', [DocumentViewController::class
     ->whereNumber('number')->middleware('throttle:120,1')->name('documents.share-image');
 Route::get('d/{key}/content/{number}/{access}/{path?}', [DocumentViewController::class, 'content'])
     ->whereNumber('number')->where('path', '.*')->name('documents.content');
+Route::get('d/{key}/figure/{number}/{access}/{theme}.svg', [DocumentViewController::class, 'figure'])
+    ->whereNumber('number')->whereIn('theme', ['light', 'dark'])->name('documents.figure');
 Route::get('d/{key}/chart/{number}/{access}', [DocumentViewController::class, 'chart'])
     ->whereNumber('number')->name('documents.chart');
 Route::get('d/{key}/versions/{number}/{path}', [DocumentViewController::class, 'versionAsset'])

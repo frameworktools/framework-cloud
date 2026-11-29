@@ -12,6 +12,7 @@ use App\Support\BundleExtractor;
 use App\Support\ChartPage;
 use App\Support\ContentHost;
 use App\Support\ContentWorker;
+use App\Support\DarkFigure;
 use App\Support\ShareImage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -123,6 +124,32 @@ class DocumentViewController extends Controller
             'Referrer-Policy' => 'no-referrer',
             'Cache-Control' => 'private, no-store',
         ]);
+    }
+
+    /**
+     * An SVG figure's light or dark display copy, under the same signed access as the figure. The content
+     * Worker serves copies where it runs; this answers links on servers without it, as content() does.
+     */
+    public function figure(string $key, int $number, string $access, string $theme): StreamedResponse|RedirectResponse
+    {
+        $version = $this->version($this->byKey($key), $number);
+        abort_unless(ArtifactContentAccess::accepts($version, $access), 403);
+        abort_if($version->usesExternalUrl() || ! DarkFigure::has($version), 404);
+        if (ContentWorker::enabled($version)) {
+            return redirect()->away(ContentWorker::figure($version, $theme))->header('Cache-Control', 'private, no-store');
+        }
+        $disk = Storage::disk($version->disk());
+        $path = DarkFigure::path($version, $theme);
+        abort_unless($disk->exists($path), 404);
+
+        return $disk->response($path, ContentWorker::figureName($version, $theme), [
+            'Content-Type' => 'image/svg+xml',
+            ...ContentHost::frameOptions(),
+            'X-Content-Type-Options' => 'nosniff',
+            'Content-Security-Policy' => 'sandbox allow-scripts allow-downloads; '.ContentHost::frameAncestors(),
+            'Referrer-Policy' => 'no-referrer',
+            'Cache-Control' => 'private, no-store',
+        ], 'inline');
     }
 
     public function unlock(Request $request, string $key): RedirectResponse

@@ -6,6 +6,7 @@ use App\Support\ArtifactContentAccess;
 use App\Support\ChartPage;
 use App\Support\ContentHost;
 use App\Support\ContentWorker;
+use App\Support\DarkFigure;
 use App\Support\PlotDescription;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -123,6 +124,27 @@ class DocumentVersion extends Model
         return $this->rawUrl();
     }
 
+    /**
+     * An SVG figure's light or dark display copy, or null when it has none.
+     * Served like the figure: by the content Worker, or signed on the content host.
+     */
+    public function figureUrl(string $theme): ?string
+    {
+        if (! DarkFigure::has($this)) {
+            return null;
+        }
+        if (ContentWorker::enabled($this)) {
+            abort_unless($this->document->canRead(), 403, 'Enter the artifact password on its page.');
+
+            return ContentWorker::figure($this, $theme);
+        }
+
+        return ContentHost::route('documents.figure', [
+            'key' => $this->document->key, 'number' => $this->number,
+            'access' => ArtifactContentAccess::issue($this), 'theme' => $theme,
+        ]);
+    }
+
     /** The sandboxed page that draws a Vega-Lite chart. */
     public function chartUrl(): string
     {
@@ -167,6 +189,6 @@ class DocumentVersion extends Model
 
             return;
         }
-        $disk->delete(array_filter([$this->disk_path, $this->representationPath(), PlotDescription::path($this), ChartPage::path($this)]));
+        $disk->delete(array_filter([$this->disk_path, $this->representationPath(), PlotDescription::path($this), ChartPage::path($this), DarkFigure::path($this, 'light'), DarkFigure::path($this, 'dark')]));
     }
 }

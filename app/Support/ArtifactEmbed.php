@@ -144,7 +144,7 @@ class ArtifactEmbed
         // A figure with a plot description draws live, with its image as the fallback
         $described = $kind === 'vega-lite' && self::hasImage($version);
         $spec = $kind === 'vega-lite' ? ($described ? PlotDescription::embedSpec($version) : ArtifactPreview::vegaLiteSpec($version)) : null;
-        $image = $kind === 'image' || $described ? ['url' => self::imageUrl($version), 'content_type' => self::contentType($version)] + self::imageSize($version) : null;
+        $image = $kind === 'image' || $described ? ['url' => self::imageUrl($version), 'content_type' => self::contentType($version)] + self::imageSize($version) + self::themedImages($version) : null;
         $title = $document->title ?: $document->slug;
         // Cut before the alt text, so it describes the rows the embed holds
         $data = $kind === 'page' ? null : self::compact($data);
@@ -311,6 +311,22 @@ class ArtifactEmbed
     public static function imageUrl(DocumentVersion $version): string
     {
         return route('embed.image', ['key' => $version->document->key, 'number' => $version->number]);
+    }
+
+    /**
+     * An SVG figure's display copies, when it has them: light_url, the figure
+     * without its white background, and dark_url, redrawn for dark pages.
+     *
+     * @return array{light_url?: string, dark_url?: string}
+     */
+    public static function themedImages(DocumentVersion $version): array
+    {
+        if (! DarkFigure::has($version)) {
+            return [];
+        }
+        $url = fn (string $theme) => route('embed.image.theme', ['key' => $version->document->key, 'number' => $version->number, 'theme' => $theme]);
+
+        return ['light_url' => $url('light'), 'dark_url' => $url('dark')];
     }
 
     public static function oembedUrl(DocumentVersion $version): string

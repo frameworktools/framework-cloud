@@ -221,6 +221,8 @@ class ArtifactPublisher
             } catch (Throwable $e) {
                 report($e);
             }
+            // An SVG figure's light and dark display copies; without them it shows as published
+            DarkFigure::store($version);
 
             return $version;
         } catch (Throwable $exception) {
@@ -263,7 +265,9 @@ class ArtifactPublisher
                     $files = $version->isBundle() ? Storage::disk($version->disk())->allFiles($version->disk_path) : [$version->disk_path];
                     $sidecar = $version->representationPath();
                     $description = PlotDescription::path($version);
-                    foreach ([$sidecar, $description] as $extra) {
+                    // An SVG figure's display copies go along under their own names
+                    $copies = DarkFigure::path($version, 'light') === null ? [] : [DarkFigure::path($version, 'light') => DarkFigure::LIGHT, DarkFigure::path($version, 'dark') => DarkFigure::DARK];
+                    foreach ([$sidecar, $description, ...array_keys($copies)] as $extra) {
                         if ($extra !== null && Storage::disk($version->disk())->exists($extra)) {
                             $files[] = $extra;
                         }
@@ -276,6 +280,7 @@ class ArtifactPublisher
                             $version->isBundle() => $prefix.substr($file, strlen($version->disk_path)),
                             $file === $sidecar => $prefix.'/'.DocumentVersion::REPRESENTATION,
                             $file === $description => $prefix.'/'.PlotDescription::FILENAME,
+                            isset($copies[$file]) => $prefix.'/'.$copies[$file],
                             default => $stored['disk_path'],
                         };
                         $stream = Storage::disk($version->disk())->readStream($file);
