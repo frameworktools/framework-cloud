@@ -229,10 +229,26 @@ class FigureCopiesTest extends TestCase
         $this->getJson('/api/embed/v1/artifacts/'.$version->document->key.'/versions/1/image/dark')->assertNotFound();
     }
 
+    public function test_a_described_figure_embeds_as_its_copies_by_default(): void
+    {
+        $version = $this->publish($this->figure(), 'prior-lines.svg', [
+            'plot_description' => UploadedFile::fake()->createWithContent('figure.phiz.json', (string) file_get_contents(base_path('tests/fixtures/artifacts/r-ggplot.phiz.json'))),
+        ]);
+
+        $embed = $this->getJson('/api/embed/v1/artifacts/'.$version->document->key)->assertOk()->json();
+
+        // No chart runtime on the page: the light and dark copies show instead
+        $this->assertSame('image', $embed['kind']);
+        $this->assertNull($embed['spec']);
+        $this->assertStringEndsWith('/image/light', $embed['image']['light_url']);
+        $this->assertStringEndsWith('/image/dark', $embed['image']['dark_url']);
+    }
+
     public function test_a_live_chart_keeps_its_spec_and_its_fallback_gets_the_copies(): void
     {
         $version = $this->publish($this->figure(), 'prior-lines.svg', [
             'plot_description' => UploadedFile::fake()->createWithContent('figure.phiz.json', (string) file_get_contents(base_path('tests/fixtures/artifacts/r-ggplot.phiz.json'))),
+            'display' => ['interactive' => true],
         ]);
 
         $embed = $this->getJson('/api/embed/v1/artifacts/'.$version->document->key)->assertOk()->json();

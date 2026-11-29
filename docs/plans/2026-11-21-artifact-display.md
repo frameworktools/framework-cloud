@@ -23,7 +23,7 @@ Settings are on by default, except that a DAG embeds as its drawing alone: its `
 | `analysis` | dag | Analysis | No adjustment sets or implications. |
 | `dagitty` | dag | DAGitty specification | No DAGitty code. |
 | `code` | dag | {Language} code | No source code. Offered only when the DAG has code. |
-| `interactive` | vega-lite | Interactive chart | The static image shows instead. Offered only when the chart has one. |
+| `interactive` | vega-lite | Interactive chart | Off by default (since 2026-11-29): the image shows, as light and dark copies, with no chart library on the page. On, the chart draws live. Offered only when the chart has an image. |
 
 `?output=none` on a snippet link still hides its output for that link.
 

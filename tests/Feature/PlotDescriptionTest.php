@@ -38,7 +38,8 @@ class PlotDescriptionTest extends TestCase
 
     private function publish(?string $description, string $slug = 'fuel', string $figure = 'r-ggplot.svg', string $name = 'figure.svg'): DocumentVersion
     {
-        $input = ['slug' => $slug, 'title' => 'Fuel economy', 'file' => UploadedFile::fake()->createWithContent($name, $this->fixture($figure))];
+        // These tests cover the live chart, which an owner turns on; figures embed as images by default
+        $input = ['slug' => $slug, 'title' => 'Fuel economy', 'display' => ['interactive' => true], 'file' => UploadedFile::fake()->createWithContent($name, $this->fixture($figure))];
         if ($description !== null) {
             $input['plot_description'] = UploadedFile::fake()->createWithContent('figure.phiz.json', $description);
         }
@@ -206,7 +207,10 @@ class PlotDescriptionTest extends TestCase
             'file' => UploadedFile::fake()->createWithContent('figure.svg', $this->fixture('r-ggplot.svg')),
             'plot_description' => UploadedFile::fake()->createWithContent('figure.phiz.json', $this->fixture('r-ggplot.phiz.json')),
         ], ['Accept' => 'application/json'])->assertCreated();
-        $this->embed(Document::firstOrFail()->latestVersion())->assertJsonPath('kind', 'vega-lite');
+        // Kept and compiled, so the owner can turn the live chart on; embeds show the image until then
+        $version = Document::firstOrFail()->latestVersion();
+        $this->assertNotNull(PlotDescription::spec($version));
+        $this->embed($version)->assertJsonPath('kind', 'image');
     }
 
     public function test_merging_and_deleting_carry_the_description(): void

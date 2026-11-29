@@ -35,11 +35,15 @@ class ArtifactDisplay
         'notes' => ['kinds' => ['tree'], 'label' => 'Notes', 'help' => 'Notes beside files and folders.'],
         'full' => ['kinds' => ['tree'], 'label' => 'Whole tree', 'help' => 'Off, a long tree shows its first rows, with Show more.'],
         'ignored' => ['kinds' => ['tree'], 'label' => 'Ignored paths', 'help' => 'Paths hidden by .gitignore, with the rule that hides them.'],
-        'interactive' => ['kinds' => ['vega-lite'], 'label' => 'Interactive chart', 'help' => 'Off, the static image shows instead.'],
+        'interactive' => ['kinds' => ['vega-lite'], 'label' => 'Interactive chart', 'help' => 'On, the chart draws live, which loads a chart library on the page. Off, the image shows.'],
     ];
 
-    /** Settings a kind starts with off: a DAG embeds as its drawing, its sections a choice. */
+    /**
+     * Settings a kind starts with off: a DAG embeds as its drawing, its sections a choice, and a figure with
+     * a live chart embeds as its image (light and dark copies, no chart runtime) unless the owner turns it on.
+     */
     private const OFF_BY_DEFAULT = [
+        'vega-lite' => ['interactive'],
         'dag' => ['description', 'analysis', 'dagitty', 'code'],
         'tree' => ['description', 'full'],
     ];
