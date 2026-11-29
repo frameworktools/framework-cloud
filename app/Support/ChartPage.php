@@ -19,7 +19,10 @@ class ChartPage
     public const FILENAME = 'chart.html';
 
     /** Raised when the page's HTML changes, so stored pages are built again on their next view. */
-    private const PAGE_VERSION = 3;
+    private const PAGE_VERSION = 4;
+
+    /** framework-embed's bundle, vendored with Cloud. The page uses its darkLiteralColors() for literal greys in dark mode. */
+    private const EMBED_BUNDLE = 'vendor/framework-embed/framework-embed.iife.js';
 
     /** The sandbox the chart draws in: scripts from the pinned chart libraries only, no network. */
     public const CSP = "sandbox allow-scripts; default-src 'none'; script-src https://cdn.jsdelivr.net 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:";
@@ -48,8 +51,17 @@ class ChartPage
         return view('documents.chart', [
             'container' => Html::container(self::responsive($spec), ['actions' => false, 'theme' => 'auto', 'config' => ['background' => 'transparent']], ['style' => 'width:100%']),
             'scripts' => Assets::cdn()->scripts(),
+            'embedBundle' => self::embedBundle(),
             'dark' => $dark,
         ])->render();
+    }
+
+    /** The vendored framework-embed bundle as an inline script body, or an empty string when it is missing. */
+    public static function embedBundle(): string
+    {
+        $source = @file_get_contents(public_path(self::EMBED_BUNDLE));
+
+        return $source === false ? '' : str_ireplace(['</script', '<!--'], ['<\\/script', '<\\!--'], $source);
     }
 
     /**
@@ -100,6 +112,9 @@ class ChartPage
 
     private static function cacheKey(DocumentVersion $version): string
     {
-        return 'artifact-chart-page:v'.self::PAGE_VERSION.":{$version->id}:".md5($version->disk().':'.$version->disk_path);
+        // The bundle's hash, so stored pages are built again when the vendored copy changes
+        $bundle = @md5_file(public_path(self::EMBED_BUNDLE)) ?: '';
+
+        return 'artifact-chart-page:v'.self::PAGE_VERSION.':'.substr($bundle, 0, 12).":{$version->id}:".md5($version->disk().':'.$version->disk_path);
     }
 }

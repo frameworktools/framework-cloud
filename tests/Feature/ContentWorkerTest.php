@@ -6,6 +6,7 @@ use App\Models\DocumentVersion;
 use App\Models\Project;
 use App\Models\User;
 use App\Support\ArtifactPublisher;
+use App\Support\ChartPage;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
@@ -166,7 +167,12 @@ class ContentWorkerTest extends TestCase
 
         // Built at publish
         Storage::disk('local')->assertExists($page);
-        $this->assertStringContainsString('data-phiz=', Storage::disk('local')->get($page));
+        $stored = Storage::disk('local')->get($page);
+        $this->assertStringContainsString('data-phiz=', $stored);
+        // framework-embed's bundle is inline, and phiz draws through it so literal greys follow a dark page
+        $this->assertStringContainsString('window.FrameworkEmbed', $stored);
+        $this->assertStringContainsString('Phiz.embed = function', $stored);
+        $this->assertStringNotContainsString('</script', ChartPage::embedBundle());
 
         $html = $this->get('https://app.example.test/d/'.$version->document->key)->assertOk()->getContent();
         preg_match('/data-src="([^"]+)"/', $html, $m);
