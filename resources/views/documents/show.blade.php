@@ -294,10 +294,18 @@
                 // The chart draws in a sandbox that can't see this page, so it is told the theme
                 (() => {
                     const frame = document.querySelector('[data-chart-frame]');
+                    // The card's color as rgb(): browsers report Tailwind's oklch() colors as written, and the frame takes only rgb or hex
+                    const cardBackground = () => {
+                        const context = document.createElement('canvas').getContext('2d');
+                        if (!context) return '';
+                        context.fillStyle = getComputedStyle(frame.closest('figure')).backgroundColor;
+                        context.fillRect(0, 0, 1, 1);
+                        const [r, g, b, a] = context.getImageData(0, 0, 1, 1).data;
+                        return a === 255 ? `rgb(${r}, ${g}, ${b})` : '';
+                    };
                     const load = () => {
                         const dark = document.documentElement.classList.contains('dark');
-                        const background = getComputedStyle(frame.closest('figure')).backgroundColor;
-                        frame.src = frame.dataset.src + (dark ? '?dark=1&bg=' + encodeURIComponent(background) : '');
+                        frame.src = frame.dataset.src + (dark ? '?dark=1&bg=' + encodeURIComponent(cardBackground()) : '');
                     };
                     load();
                     new MutationObserver(load).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
