@@ -296,7 +296,8 @@
                     const frame = document.querySelector('[data-chart-frame]');
                     const load = () => {
                         const dark = document.documentElement.classList.contains('dark');
-                        frame.src = frame.dataset.src + (dark ? '?dark=1' : '');
+                        const background = getComputedStyle(frame.closest('figure')).backgroundColor;
+                        frame.src = frame.dataset.src + (dark ? '?dark=1&bg=' + encodeURIComponent(background) : '');
                     };
                     load();
                     new MutationObserver(load).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
