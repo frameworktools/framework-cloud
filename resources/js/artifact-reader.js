@@ -51,6 +51,19 @@ export function tableCsv(table, rows = table.rows) {
     return [table.columns.map((column) => column.name), ...rows].map((row) => row.map(quote).join(',')).join('\r\n');
 }
 
+/** The rows a table shows, as a phrase: "the first 3 and last 3 of 1,000 rows". Null when it shows every row or none. */
+export function shownRows(table) {
+    const shown = table.rows.length;
+    const total = table.total_rows ?? table.row_count ?? shown;
+    if (total <= shown || shown === 0) return null;
+    const first = table.slice ? (table.slice.first ?? 0) : shown;
+    const last = table.slice?.last ?? 0;
+    const of = ` of ${total.toLocaleString('en-US')} ${total === 1 ? 'row' : 'rows'}`;
+    if (first > 0 && last > 0) return `the first ${first.toLocaleString('en-US')} and last ${last.toLocaleString('en-US')}${of}`;
+    if (last > 0) return `the last ${last.toLocaleString('en-US')}${of}`;
+    return `the first ${first.toLocaleString('en-US')}${of}`;
+}
+
 export function tablePage(table, { query = '', sortColumn = null, direction = 'asc', page = 0, pageSize = 25 } = {}) {
     const search = query.trim().toLocaleLowerCase();
     const rows = table.rows.map((row, index) => ({ row, index }))
@@ -61,7 +74,11 @@ export function tablePage(table, { query = '', sortColumn = null, direction = 'a
     const pages = Math.max(1, Math.ceil(rows.length / pageSize));
     const current = Math.min(Math.max(0, page), pages - 1);
     const start = current * pageSize;
-    return { rows: rows.slice(start, start + pageSize).map(({ row }) => row), total: rows.length, pages, page: current, start };
+    const shown = rows.slice(start, start + pageSize);
+    // A slice of first and last rows reads with a gap between them, in published order
+    const boundary = table.slice?.first > 0 && table.slice?.last > 0 && !search && sortColumn === null ? table.slice.first : null;
+    const gap = boundary === null ? -1 : shown.findIndex(({ index }) => index === boundary);
+    return { rows: shown.map(({ row }) => row), total: rows.length, pages, page: current, start, gap };
 }
 
 const WHOLE_COLUMNS = new Set(['ess_bulk', 'ess_tail']);
@@ -85,7 +102,20 @@ export function mountTable(container) {
         const result = tablePage(table, state);
         state.page = result.page;
         const fragment = document.createDocumentFragment();
-        for (const row of result.rows) {
+        result.rows.forEach((row, position) => {
+            if (position === result.gap) {
+                const gap = document.createElement('tr');
+                gap.dataset.tableGap = '';
+                gap.className = 'border-b border-slate-200 dark:border-slate-700';
+                const cell = document.createElement('td');
+                cell.colSpan = Math.max(1, table.columns.length);
+                cell.className = 'px-4 py-1 text-center font-mono text-slate-400 dark:text-slate-500';
+                cell.title = 'Rows not published';
+                cell.setAttribute('aria-label', 'Rows not published');
+                cell.textContent = '⋯';
+                gap.append(cell);
+                fragment.append(gap);
+            }
             const tr = document.createElement('tr');
             tr.className = 'border-b border-slate-200 dark:border-slate-700';
             table.columns.forEach((column, index) => {
@@ -104,7 +134,7 @@ export function mountTable(container) {
                 tr.append(cell);
             });
             fragment.append(tr);
-        }
+        });
         if (result.rows.length === 0) {
             const tr = document.createElement('tr');
             const cell = document.createElement('td');

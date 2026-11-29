@@ -79,7 +79,7 @@ Altair charts render inside a sandboxed frame isolated from Framework Cloud cook
 
 Interactive table readers support sorting, cell search, pagination, and CSV export of loaded preview rows. Numeric sorting orders numeric values and places missing values last. Large integers render as text to preserve exact digits. Table previews load up to 1,000 rows and 50 columns and display notices for omitted rows or columns. JSON downloads and files over 8 MiB remain downloadable in full.
 
-Publishing a model summary uploads summary statistics rather than observation-level training data or serialized model binaries. Publishing a data frame uploads every row passed to `publish()`. To share a serialized model file, publish that file directly for download. Framework Cloud never executes uploaded model files.
+Publishing a model summary uploads summary statistics rather than observation-level training data or serialized model binaries. Publishing a data frame uploads every row passed to `publish()`, or the rows named by its `rows` option: `rows = 20` sends the first 20, `rows = c(first = 3, last = 3)` sends both ends, and `rows = 0` sends a column profile with no rows. Python takes `rows=20`, `rows={"first": 3, "last": 3}`, or `rows=0`. The row count and column summaries cover the whole data frame, and the reader names the rows it shows. To share a serialized model file, publish that file directly for download. Framework Cloud never executes uploaded model files.
 
 ## Artifact management
 

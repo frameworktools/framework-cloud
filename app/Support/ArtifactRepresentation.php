@@ -26,6 +26,75 @@ class ArtifactRepresentation
 
     private const VARIABLE_TYPES = ['number', 'categorical', 'boolean', 'date', 'datetime', 'string'];
 
+    /**
+     * Rows cut to at most $limit, keeping a slice's shape: the first rows
+     * come first, then as many of the last rows as fit. A table without a
+     * slice keeps its first rows.
+     *
+     * @return array{0: list<array>, 1: ?array{first: int, last: int}}
+     */
+    public static function cut(array $rows, ?array $slice, int $limit): array
+    {
+        if (count($rows) <= $limit) {
+            return [$rows, $slice];
+        }
+        $first = min($slice['first'] ?? count($rows), $limit);
+        $last = min($slice['last'] ?? 0, $limit - $first);
+        $kept = array_merge(array_slice($rows, 0, $first), $last > 0 ? array_slice($rows, -$last) : []);
+
+        return [$kept, $slice === null && $last === 0 ? null : ['first' => $first, 'last' => $last]];
+    }
+
+    /**
+     * The rows a table shows, as a phrase: "the first 3 and last 3 of
+     * 1,000 rows". Null when the table shows every row.
+     */
+    public static function shownRows(array $table): ?string
+    {
+        $shown = count($table['rows'] ?? []);
+        $total = (int) ($table['row_count'] ?? $shown);
+        if ($total <= $shown) {
+            return null;
+        }
+        $slice = $table['slice'] ?? null;
+        $of = ' of '.number_format($total).' '.($total === 1 ? 'row' : 'rows');
+        $first = (int) ($slice['first'] ?? $shown);
+        $last = (int) ($slice['last'] ?? 0);
+
+        return match (true) {
+            $shown === 0 => null,
+            $first > 0 && $last > 0 => 'the first '.number_format($first).' and last '.number_format($last).$of,
+            $last > 0 => 'the last '.number_format($last).$of,
+            default => 'the first '.number_format($first).$of,
+        };
+    }
+
+    /**
+     * A table's slice: non-negative counts of first and last rows that add
+     * up to the rows sent, within the table's total. False when invalid;
+     * null when the slice covers the whole table.
+     *
+     * @return array{first: int, last: int}|false|null
+     */
+    private static function slice(mixed $slice, int $rowCount, int $totalRows): array|false|null
+    {
+        if (! is_array($slice) || array_is_list($slice) || array_diff(array_keys($slice), ['first', 'last']) !== []) {
+            return false;
+        }
+        foreach ($slice as $value) {
+            if (! is_int($value) || $value < 0) {
+                return false;
+            }
+        }
+        $first = $slice['first'] ?? 0;
+        $last = $slice['last'] ?? 0;
+        if ($first + $last !== $rowCount || $totalRows < $first + $last) {
+            return false;
+        }
+
+        return $totalRows === $rowCount ? null : ['first' => $first, 'last' => $last];
+    }
+
     public static function parse(string $json): ?array
     {
         if (strlen($json) > self::MAX_BYTES) {
@@ -102,6 +171,14 @@ class ArtifactRepresentation
                 $totalRows = $table['total_rows'];
                 $tableTruncated = $totalRows > $table['row_count'];
             }
+            // A client may send a slice of a data frame: its first rows, its last rows, both, or none
+            $slice = null;
+            if (array_key_exists('slice', $table)) {
+                $slice = self::slice($table['slice'], $table['row_count'], $totalRows);
+                if ($slice === false) {
+                    return null;
+                }
+            }
             $columns = [];
             foreach ($table['columns'] as $column) {
                 if (! is_array($column) || ! is_string($column['name'] ?? null)
@@ -132,15 +209,15 @@ class ArtifactRepresentation
                         return null;
                     }
                 }
-                if ($index < 1000) {
-                    $shown = [];
-                    foreach (array_slice($row, 0, 50) as $value) {
-                        $shown[] = self::scalar($value, $tableTruncated);
-                    }
-                    $rows[] = $shown;
-                } else {
-                    $tableTruncated = true;
+                $shown = [];
+                foreach (array_slice($row, 0, 50) as $value) {
+                    $shown[] = self::scalar($value, $tableTruncated);
                 }
+                $rows[] = $shown;
+            }
+            if (count($rows) > 1000) {
+                [$rows, $slice] = self::cut($rows, $slice, 1000);
+                $tableTruncated = true;
             }
             foreach ($unsafeColumns as $columnIndex => $_) {
                 if ($columnIndex < 50) {
@@ -157,7 +234,7 @@ class ArtifactRepresentation
             if (count($tables) < 10) {
                 $tables[] = ['title' => $title, 'role' => in_array($table['role'] ?? null, self::ROLES, true) ? $table['role'] : null, 'columns' => $columns, 'rows' => $rows,
                     'precision_note' => $unsafeColumns === [] ? null : 'Large integer columns are shown as text to preserve their exact values.',
-                    'row_count' => $totalRows, 'column_count' => count($table['columns']), 'truncated' => $tableTruncated];
+                    'row_count' => $totalRows, 'column_count' => count($table['columns']), 'slice' => $slice, 'truncated' => $tableTruncated];
             } else {
                 $truncated = true;
             }

@@ -126,6 +126,26 @@ class ArtifactEmbedTest extends TestCase
         $this->embed($this->publish('r-glm-logit.json'))->assertJsonCount(3, 'data.tables.0.rows')->assertJsonPath('data.truncated', false);
     }
 
+    public function test_a_slice_of_first_and_last_rows_embeds_both_ends(): void
+    {
+        $ids = [...range(1, 20), ...range(981, 1000)];
+        $artifact = ['schema' => 'framework.artifact/v1', 'kind' => 'table', 'source' => ['language' => 'r', 'class' => ['data.frame']], 'metrics' => [],
+            'tables' => [['title' => 'Table', 'role' => 'data', 'row_count' => 40, 'total_rows' => 1000, 'slice' => ['first' => 20, 'last' => 20],
+                'rows' => array_map(fn ($id) => [$id], $ids), 'columns' => [['name' => 'id', 'type' => 'number']]]]];
+        $response = $this->embed($this->publish(json_encode($artifact), [], 'slice.json'))->assertOk()
+            ->assertJsonCount(25, 'data.tables.0.rows')
+            ->assertJsonPath('data.tables.0.slice', ['first' => 20, 'last' => 5])
+            ->assertJsonPath('data.tables.0.rows.19', [20])
+            ->assertJsonPath('data.tables.0.rows.20', [996])
+            ->assertJsonPath('data.tables.0.row_count', 1000);
+        $this->assertStringEndsWith('Showing the first 20 and last 20 of 1,000 rows.', $response->json('alt'));
+
+        $artifact['tables'][0] = [...$artifact['tables'][0], 'row_count' => 0, 'rows' => [], 'slice' => ['first' => 0]];
+        $profile = $this->embed($this->publish(json_encode($artifact), [], 'profile.json'))->assertOk()
+            ->assertJsonCount(0, 'data.tables.0.rows')->assertJsonPath('data.tables.0.row_count', 1000);
+        $this->assertStringEndsWith('Rows were not published.', $profile->json('alt'));
+    }
+
     public function test_a_figure_embeds_as_an_image_served_without_scripts(): void
     {
         $version = $this->publish('r-ggplot.svg', ['title' => 'Fuel economy']);

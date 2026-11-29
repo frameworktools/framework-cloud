@@ -171,6 +171,21 @@ class ArtifactObjectsTest extends TestCase
             ->assertSee('Chinstrap')->assertSee('Earliest');
     }
 
+    public function test_slices_from_r_and_python_name_their_rows(): void
+    {
+        $this->get($this->publish('r-slice.json', 'table.json')->url())->assertOk()
+            ->assertSee('153 rows × 6 columns')
+            ->assertSee('Showing the first 3 and last 3 of 153 rows.')
+            ->assertSee('Summaries over all 153 rows')
+            ->assertSee('data-table-gap', false);
+
+        $this->get($this->publish('python-profile.json', 'table.json')->url())->assertOk()
+            ->assertSee('344 rows × 3 columns')
+            ->assertSee('Rows were not published.')
+            ->assertSee('Summaries over all 344 rows')
+            ->assertSee('Histogram of mass');
+    }
+
     public function test_svg_figures_show_as_images_on_a_white_card(): void
     {
         $version = $this->publish('r-ggplot.svg', 'figure.svg');

@@ -20,8 +20,21 @@
     // A label set for display wins, such as Posterior mean on a Bayesian model (see PosteriorTable)
     // The page holds part of the table; the server has the whole file only for a published CSV or TSV
     $partial = (bool) ($table['truncated'] ?? false);
+    // A published slice: its first rows, last rows, or both, with a gap row between them; none for a profile alone
+    $slice = is_array($table['slice'] ?? null) ? $table['slice'] : null;
+    $shownRows = \App\Support\ArtifactRepresentation::shownRows($table);
+    $gap = $slice && $slice['first'] > 0 && $slice['last'] > 0 ? $slice['first'] : null;
     $label = fn ($column) => $model ? ($column['display_label'] ?? \App\Support\ArtifactFormatting::coefficientLabel($column['name'])) : $column['name'];
 @endphp
+@if ($slice && $rows === [])
+<section class="rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800" aria-labelledby="{{ $id }}-title" data-artifact-table-profile>
+    <div class="px-4 py-4">
+        <h2 id="{{ $id }}-title" class="font-semibold text-slate-900 dark:text-slate-100">{{ $table['title'] ?? 'Table' }}</h2>
+        <p class="mt-1 font-mono text-xs tabular-nums text-slate-500 dark:text-slate-400">{{ number_format($rowCount) }} {{ $rowCount === 1 ? 'row' : 'rows' }} × {{ number_format($columnCount) }} {{ $columnCount === 1 ? 'column' : 'columns' }}</p>
+    </div>
+    <p class="border-t border-slate-200 px-4 py-3 text-xs text-slate-600 dark:border-slate-700 dark:text-slate-300">Rows were not published. Column summaries cover all {{ number_format($rowCount) }} {{ $rowCount === 1 ? 'row' : 'rows' }}.</p>
+</section>
+@else
 <section data-artifact-table data-model-table="{{ $model ? 'true' : 'false' }}" class="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800" aria-labelledby="{{ $id }}-title">
     <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 px-4 py-4 dark:border-slate-700">
         <div>
@@ -51,9 +64,9 @@
     @if ($partial)
         <p class="border-b border-slate-200 px-4 py-3 text-xs text-slate-600 dark:border-slate-700 dark:text-slate-300">
             @if ($full)
-                Showing the first {{ number_format(count($rows)) }}@if ($rowCount > count($rows)) of {{ number_format($rowCount) }}@endif rows@if (count($columns) < $columnCount) and {{ count($columns) }} of {{ number_format($columnCount) }} columns@endif. Search and sorting apply to these. {{ $full['label'] }} downloads the whole table.
-            @elseif ($rowCount > count($rows) && count($columns) === $columnCount)
-                Showing the first {{ number_format(count($rows)) }} of {{ number_format($rowCount) }} rows. Search, sorting, and Download CSV use these rows.
+                Showing {{ $shownRows ?? 'the first '.number_format(count($rows)).' rows' }}{{ count($columns) < $columnCount ? ' and '.count($columns).' of '.number_format($columnCount).' columns' : '' }}. Search and sorting apply to these. {{ $full['label'] }} downloads the whole table.
+            @elseif ($shownRows && count($columns) === $columnCount)
+                Showing {{ $shownRows }}. Search, sorting, and Download CSV use these rows.
             @else
                 Showing {{ number_format(count($rows)) }} rows and {{ count($columns) }} of {{ number_format($columnCount) }} columns. Search, sorting, and Download CSV use these values.
             @endif
@@ -81,7 +94,10 @@
                 </tr>
             </thead>
             <tbody>
-                @forelse (array_slice($rows, 0, 25) as $row)
+                @forelse (array_slice($rows, 0, 25) as $rowIndex => $row)
+                    @if ($rowIndex === $gap)
+                        <tr data-table-gap class="border-b border-slate-200 dark:border-slate-700"><td colspan="{{ max(1, count($columns)) }}" class="px-4 py-1 text-center font-mono text-slate-400 dark:text-slate-500" title="Rows not published"><span aria-hidden="true">⋯</span><span class="sr-only">Rows not published</span></td></tr>
+                    @endif
                     <tr class="border-b border-slate-200 dark:border-slate-700">
                         @foreach ($columns as $index => $column)
                             <td title="{{ $row[$index] ?? ($model ? 'Not reported' : 'Missing value') }}" class="whitespace-nowrap px-4 py-2 text-slate-700 dark:text-slate-200 {{ $column['type'] === 'number' ? 'text-right' : '' }} {{ in_array($column['type'], ['number', 'date', 'datetime']) || is_numeric($row[$index] ?? null) ? 'font-mono tabular-nums' : '' }}">{{ $format($row[$index] ?? null, $index) }}</td>
@@ -122,3 +138,4 @@
     <noscript><p class="px-4 py-3 text-xs text-slate-500">The first 25 loaded rows are shown. Enable JavaScript to sort, search, and change pages.</p></noscript>
     <script type="application/json" data-table-values>@json($table, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)</script>
 </section>
+@endif

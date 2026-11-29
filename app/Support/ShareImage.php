@@ -276,7 +276,14 @@ class ShareImage
             return null;
         }
         $columns = array_slice($table['columns'], 0, 6);
-        $rows = array_map(fn ($row) => array_map(fn ($value) => ArtifactFormatting::value($value, is_float($value)), array_slice($row, 0, 6)), array_slice($table['rows'] ?? [], 0, 7));
+        $rows = array_map(fn ($row) => array_map(fn ($value) => ArtifactFormatting::value($value, is_float($value)), array_slice($row, 0, 6)), $table['rows'] ?? []);
+        // A slice of first and last rows keeps both ends, with a gap row between them
+        $first = $table['slice']['first'] ?? 0;
+        if ($first > 0 && ($table['slice']['last'] ?? 0) > 0) {
+            $head = array_slice($rows, 0, min($first, 4));
+            $rows = [...$head, array_fill(0, count($columns), '…'), ...array_slice($rows, $first, 6 - count($head))];
+        }
+        $rows = array_slice($rows, 0, 7);
 
         return self::grid(array_map(fn ($column) => $column['label'] ?? $column['name'], $columns), $rows);
     }

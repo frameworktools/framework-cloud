@@ -230,9 +230,10 @@ class ArtifactEmbed
     }
 
     /**
-     * A representation with each table cut to its first ROWS rows. A cut
-     * table is marked truncated; row_count, column_count, and the column
-     * summaries still describe the whole table.
+     * A representation with each table cut to ROWS rows: its first rows,
+     * or both ends of a first-and-last slice. A cut table is marked
+     * truncated; row_count, column_count, and the column summaries still
+     * describe the whole table.
      */
     public static function compact(?array $data): ?array
     {
@@ -241,7 +242,8 @@ class ArtifactEmbed
         }
         foreach ($data['tables'] as &$table) {
             if (is_array($table['rows'] ?? null) && count($table['rows']) > self::ROWS) {
-                $table['rows'] = array_slice($table['rows'], 0, self::ROWS);
+                // A slice of first and last rows keeps both ends
+                [$table['rows'], $table['slice']] = ArtifactRepresentation::cut($table['rows'], $table['slice'] ?? null, self::ROWS);
                 $table['truncated'] = true;
                 $data['truncated'] = true;
             }

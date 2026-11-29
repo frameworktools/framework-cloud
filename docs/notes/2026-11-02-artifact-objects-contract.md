@@ -12,7 +12,8 @@ Two rules hold for every object:
   statistics, and other aggregates. They never carry the rows the model was
   fit on, residuals per row, or a serialized model.
 - **Tables are the data the person chose to publish.** A published data frame
-  carries its rows, as it does today.
+  carries its rows, or the slice of them the person asked for (see
+  [Table slices](#table-slices)).
 
 ## Which file each object becomes
 
@@ -62,6 +63,44 @@ Each entry in `tables[].columns` may carry two optional fields.
     pairs, most frequent first. Values longer than 80 characters are cut.
   - `date` and `datetime`: `min` and `max` as ISO strings.
 - Clients send summaries for up to 200 columns and skip them beyond that.
+
+## Table slices
+
+A client may send some of a data frame's rows. R `publish(df, rows = 20)` and
+Python `fw.publish(df, rows=20)` send the first 20. Both ends (`rows = c(first = 3, last = 3)`), the last rows alone, and
+no rows (`rows = 0`, a column profile) work the same way. Stata publishes the
+data in memory only as a CSV file, so it has no slice option.
+
+```json
+{
+  "title": "Table",
+  "columns": [{"name": "id", "type": "number", "summary": {"count": 344, "missing": 0}}],
+  "rows": [[1], [2], [3], [342], [343], [344]],
+  "row_count": 6,
+  "total_rows": 344,
+  "slice": {"first": 3, "last": 3}
+}
+```
+
+- `row_count` is the rows sent, as always. Cloud rejects a table whose
+  `row_count` differs from `count(rows)`.
+- `total_rows` is the rows in the whole data frame. It must be at least
+  `row_count`.
+- `slice` holds `first` and `last`, non-negative integers, either one optional
+  (a missing one is 0). They add up to `row_count`. `rows` holds the first
+  rows, then the last rows, in their original order. `{"first": 0}` sends a
+  profile with no rows.
+- Column `summary` values, and the row count Cloud shows, cover all
+  `total_rows` rows.
+- Clients leave out `slice` and `total_rows` when every row is sent. A slice
+  that covers every row reads as no slice.
+- Readers say which rows they show: "Showing the first 3 and last 3 of 344
+  rows." A gap row sits between the first and last rows until the table is
+  sorted or searched. A profile shows the row and column counts and the column
+  summaries, and says rows were not published.
+- A slice is still raw data, and a profile's summaries can reveal values such
+  as frequent strings. Clients ask the same sensitive-data confirmation for
+  both.
 
 `tables[]` entries may carry an optional `role`, used by Cloud to choose how
 to draw them:
