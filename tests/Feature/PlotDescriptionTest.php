@@ -93,6 +93,18 @@ class PlotDescriptionTest extends TestCase
         $this->getJson('/api/oembed?url='.urlencode($version->document->publicUrl()).'&format=json')->assertOk()->assertJsonPath('type', 'photo');
     }
 
+    public function test_a_faceted_figure_draws_its_edge_to_edge_band_in_every_panel_in_ggplots_grid(): void
+    {
+        // R writes each layer's rows on the layer; the band is annotate("rect", xmin = -Inf, xmax = Inf, ...)
+        $spec = $this->embed($this->publish($this->fixture('r-ggplot-facet-band.phiz.json'), 'bands'))->json('spec');
+        $faceted = $spec['vconcat'][0] ?? $spec;
+        $this->assertSame(3, $faceted['columns']);
+        $band = $faceted['spec']['layer'][0];
+        $this->assertSame('rect', $band['mark']['type']);
+        $this->assertSame([['__ymin' => 15, '__ymax' => 25]], $band['data']['values']);
+        $this->assertArrayNotHasKey('transform', $band);
+    }
+
     public function test_the_description_is_compiled_at_publish_and_kept(): void
     {
         $version = $this->publish($this->fixture('r-ggplot.phiz.json'));
