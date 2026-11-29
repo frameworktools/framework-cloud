@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "501e346978e79f1d60f53b82f6621595",
+    "content-hash": "3dedb559db71d09af70ffac2b11dc0b9",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -4878,16 +4878,16 @@
         },
         {
             "name": "phpstats/phiz",
-            "version": "v0.6.7",
+            "version": "v0.6.8",
             "source": {
                 "type": "git",
                 "url": "https://github.com/phpstats/phiz.git",
-                "reference": "675bc1d2be5097911f5d18ed3b149cc2a20489e7"
+                "reference": "d2f0fa2b0f2f4fa643afb585b819dddc175fd0b2"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/phpstats/phiz/zipball/675bc1d2be5097911f5d18ed3b149cc2a20489e7",
-                "reference": "675bc1d2be5097911f5d18ed3b149cc2a20489e7",
+                "url": "https://api.github.com/repos/phpstats/phiz/zipball/d2f0fa2b0f2f4fa643afb585b819dddc175fd0b2",
+                "reference": "d2f0fa2b0f2f4fa643afb585b819dddc175fd0b2",
                 "shasum": ""
             },
             "require": {
@@ -4944,10 +4944,10 @@
             ],
             "support": {
                 "issues": "https://github.com/phpstats/phiz/issues",
-                "source": "https://github.com/phpstats/phiz/tree/v0.6.7"
+                "source": "https://github.com/phpstats/phiz/tree/v0.6.8"
             },
-            "time": "2026-11-29T17:22:46+00:00",
-            "published-time": "2026-11-29T17:22:54+00:00"
+            "time": "2026-11-29T18:10:24+00:00",
+            "published-time": "2026-11-29T18:10:29+00:00"
         },
         {
             "name": "psr/clock",

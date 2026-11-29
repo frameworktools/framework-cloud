@@ -169,12 +169,11 @@ class ContentWorkerTest extends TestCase
         Storage::disk('local')->assertExists($page);
         $stored = Storage::disk('local')->get($page);
         $this->assertStringContainsString('data-phiz=', $stored);
-        // framework-embed's bundle is inline, and phiz draws through it so literal greys follow a dark page
-        $this->assertStringContainsString('window.FrameworkEmbed', $stored);
-        $this->assertStringContainsString('Phiz.embed = function', $stored);
-        // and fits a facet's panels to the frame through its fitChart
-        $this->assertStringContainsString('window.FrameworkEmbed.fitChart', $stored);
-        $this->assertStringNotContainsString('</script', ChartPage::embedBundle());
+        // phiz's loader fits facets and mixes dark-page greys from the card's background, passed as bg
+        $this->assertStringContainsString('fitChart', $stored);
+        $this->assertStringContainsString('pageBackground', $stored);
+        $this->assertStringContainsString("params.get('bg')", $stored);
+        $this->assertStringNotContainsString('window.FrameworkEmbed', $stored);
 
         $html = $this->get('https://app.example.test/d/'.$version->document->key)->assertOk()->getContent();
         preg_match('/data-src="([^"]+)"/', $html, $m);

@@ -19,10 +19,7 @@ class ChartPage
     public const FILENAME = 'chart.html';
 
     /** Raised when the page's HTML changes, so stored pages are built again on their next view. */
-    private const PAGE_VERSION = 5;
-
-    /** framework-embed's bundle, vendored with Cloud. The page uses its darkLiteralColors() for literal greys in dark mode and fitChart() to fit facets to the frame. */
-    private const EMBED_BUNDLE = 'vendor/framework-embed/framework-embed.iife.js';
+    private const PAGE_VERSION = 6;
 
     /** The sandbox the chart draws in: scripts from the pinned chart libraries only, no network. */
     public const CSP = "sandbox allow-scripts; default-src 'none'; script-src https://cdn.jsdelivr.net 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:";
@@ -51,23 +48,14 @@ class ChartPage
         return view('documents.chart', [
             'container' => Html::container(self::responsive($spec), ['actions' => false, 'theme' => 'auto', 'config' => ['background' => 'transparent']], ['style' => 'width:100%']),
             'scripts' => Assets::cdn()->scripts(),
-            'embedBundle' => self::embedBundle(),
             'dark' => $dark,
         ])->render();
-    }
-
-    /** The vendored framework-embed bundle as an inline script body, or an empty string when it is missing. */
-    public static function embedBundle(): string
-    {
-        $source = @file_get_contents(public_path(self::EMBED_BUNDLE));
-
-        return $source === false ? '' : str_ireplace(['</script', '<!--'], ['<\\/script', '<\\!--'], $source);
     }
 
     /**
      * A single view without a width fills the frame, as in framework-embed. Otherwise
      * Vega-Lite gives each band 20 pixels and a three-bar chart is 60 pixels wide.
-     * Composite views keep their own sizes; the page fits a facet's panels to the frame with framework-embed's fitChart().
+     * Composite views keep their own sizes; phiz's loader fits a facet's panels to the frame.
      *
      * @param  array<string, mixed>  $spec
      * @return array<string, mixed>
@@ -112,9 +100,7 @@ class ChartPage
 
     private static function cacheKey(DocumentVersion $version): string
     {
-        // The bundle's hash, so stored pages are built again when the vendored copy changes
-        $bundle = @md5_file(public_path(self::EMBED_BUNDLE)) ?: '';
-
-        return 'artifact-chart-page:v'.self::PAGE_VERSION.':'.substr($bundle, 0, 12).":{$version->id}:".md5($version->disk().':'.$version->disk_path);
+        // phiz's version, so stored pages are built again with a new loader
+        return 'artifact-chart-page:v'.self::PAGE_VERSION.':'.PlotDescription::phizVersion().":{$version->id}:".md5($version->disk().':'.$version->disk_path);
     }
 }

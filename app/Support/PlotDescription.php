@@ -184,7 +184,7 @@ class PlotDescription
         }
     }
 
-    private static function phizVersion(): string
+    public static function phizVersion(): string
     {
         try {
             return (string) (InstalledVersions::getReference('phpstats/phiz') ?? InstalledVersions::getVersion('phpstats/phiz'));
