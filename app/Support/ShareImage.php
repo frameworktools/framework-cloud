@@ -277,11 +277,13 @@ class ShareImage
         }
         $columns = array_slice($table['columns'], 0, 6);
         $rows = array_map(fn ($row) => array_map(fn ($value) => ArtifactFormatting::value($value, is_float($value)), array_slice($row, 0, 6)), $table['rows'] ?? []);
-        // A slice of first and last rows keeps both ends, with a gap row between them
+        // A slice of first and last rows keeps both ends: the final rows of the table, after a gap row
         $first = $table['slice']['first'] ?? 0;
-        if ($first > 0 && ($table['slice']['last'] ?? 0) > 0) {
+        $last = $table['slice']['last'] ?? 0;
+        if ($first > 0 && $last > 0) {
             $head = array_slice($rows, 0, min($first, 4));
-            $rows = [...$head, array_fill(0, count($columns), '…'), ...array_slice($rows, $first, 6 - count($head))];
+            $tail = min($last, 6 - count($head));
+            $rows = [...$head, array_fill(0, count($columns), '…'), ...array_slice($rows, count($rows) - $tail)];
         }
         $rows = array_slice($rows, 0, 7);
 

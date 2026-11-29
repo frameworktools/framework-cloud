@@ -98,13 +98,56 @@ class TableSliceTest extends TestCase
 
     public function test_a_long_slice_keeps_both_ends_within_the_page_limit(): void
     {
+        // Half the limit from each end
         $ids = [...range(1, 900), ...range(1101, 2000)];
         $table = $this->parse($this->table($ids, ['first' => 900, 'last' => 900], 2000))['tables'][0];
         $this->assertCount(1000, $table['rows']);
-        $this->assertSame(['first' => 900, 'last' => 100], $table['slice']);
-        $this->assertSame(900, $table['rows'][899][0]);
-        $this->assertSame(1901, $table['rows'][900][0]);
+        $this->assertSame(['first' => 500, 'last' => 500], $table['slice']);
+        $this->assertSame(500, $table['rows'][499][0]);
+        $this->assertSame(1501, $table['rows'][500][0]);
         $this->assertSame(2000, $table['rows'][999][0]);
+        $this->assertSame(2000, $table['row_count']);
+
+        // A first part past the limit still leaves room for a short last part
+        $ids = [...range(1, 1500), ...range(4991, 5000)];
+        $table = $this->parse($this->table($ids, ['first' => 1500, 'last' => 10], 5000))['tables'][0];
+        $this->assertSame(['first' => 990, 'last' => 10], $table['slice']);
+        $this->assertSame([4991, 5000], [$table['rows'][990][0], $table['rows'][999][0]]);
+        $this->assertSame('the first 990 and last 10 of 5,000 rows', ArtifactRepresentation::shownRows($table));
+    }
+
+    public function test_the_cut_rule_keeps_both_ends(): void
+    {
+        $this->assertSame([15, 10], ArtifactRepresentation::cutCounts(30, 10, 25));
+        $this->assertSame([5, 20], ArtifactRepresentation::cutCounts(5, 40, 25));
+        $this->assertSame([13, 12], ArtifactRepresentation::cutCounts(20, 20, 25));
+        $this->assertSame([25, 0], ArtifactRepresentation::cutCounts(30, 0, 25));
+        $this->assertSame([0, 25], ArtifactRepresentation::cutCounts(0, 30, 25));
+        $this->assertSame([3, 3], ArtifactRepresentation::cutCounts(3, 3, 25));
+        [$rows, $slice] = ArtifactRepresentation::cut(array_map(fn ($id) => [$id], [...range(1, 30), ...range(91, 100)]), ['first' => 30, 'last' => 10], 25);
+        $this->assertSame(['first' => 15, 'last' => 10], $slice);
+        $this->assertSame([...range(1, 15), ...range(91, 100)], array_column($rows, 0));
+        // A table without a slice keeps its first rows
+        $this->assertSame([[range(1, 25), null]], [[array_column(ArtifactRepresentation::cut(array_map(fn ($id) => [$id], range(1, 40)), null, 25)[0], 0), null]]);
+    }
+
+    public function test_counts_past_the_javascript_safe_integer_are_rejected(): void
+    {
+        $this->assertNull($this->parse($this->table([1, 2], ['first' => 2], 9_007_199_254_740_992)));
+        $this->assertNull($this->parse($this->table([1, 2], ['first' => 2], PHP_INT_MAX)));
+        $this->assertNull($this->parse($this->table([1, 2], null, 9_007_199_254_740_992)));
+        $this->assertNotNull($this->parse($this->table([1, 2], ['first' => 2], 9_007_199_254_740_991)));
+    }
+
+    public function test_the_share_image_shows_the_final_rows_after_the_gap(): void
+    {
+        $ids = [...range(1, 30), ...range(91, 100)];
+        $table = $this->parse($this->table($ids, ['first' => 30, 'last' => 10]))['tables'][0];
+        [$svg] = (new \ReflectionMethod(\App\Support\ShareImage::class, 'table'))->invoke(null, $table);
+        preg_match_all('/>([^<>]+)<\/text>/u', $svg, $cells);
+        $ids = array_values(array_filter($cells[1], fn ($cell) => ctype_digit($cell) || $cell === '…'));
+        // The gap row has a … in each column
+        $this->assertSame(['1', '2', '3', '4', '…', '…', '99', '100'], $ids);
     }
 
     public function test_the_reader_names_the_slice_and_marks_the_gap(): void
@@ -120,6 +163,25 @@ class TableSliceTest extends TestCase
 
         $this->get($this->publish($this->table(range(1, 20), ['first' => 20]))->url())->assertOk()
             ->assertSee('Showing the first 20 of 100 rows.');
+    }
+
+    public function test_a_profile_claims_summaries_only_for_columns_that_have_them(): void
+    {
+        $none = $this->table([], ['first' => 0]);
+        foreach ($none['tables'][0]['columns'] as &$column) {
+            unset($column['summary']);
+        }
+        unset($column);
+        $this->get($this->publish($none)->url())->assertOk()
+            ->assertSee('100 rows × 2 columns')
+            ->assertSee('Rows and column summaries were not published.')
+            ->assertDontSee('Summaries over all');
+
+        $some = $this->table([], ['first' => 0]);
+        unset($some['tables'][0]['columns'][1]['summary']);
+        $this->get($this->publish($some)->url())->assertOk()
+            ->assertSee('Rows were not published. Summaries of 1 of 2 columns cover all 100 rows.')
+            ->assertSee('Summaries of 1 of 2 columns over all 100 rows');
     }
 
     public function test_a_profile_alone_shows_counts_and_summaries_without_a_table(): void

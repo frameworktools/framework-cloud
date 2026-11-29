@@ -3,6 +3,8 @@
     $columns = array_values(array_filter($table['columns'], fn ($column) => ! empty($column['summary'])));
     $format = fn ($value) => \App\Support\ArtifactFormatting::value($value);
     $rowCount = $table['row_count'] ?? 0;
+    // Clients summarize up to 200 columns, and the page holds up to 50; the claim covers the summarized ones
+    $columnCount = $table['column_count'] ?? count($table['columns']);
     $missingShare = function (array $summary) use ($rowCount) {
         $count = $summary['count'] ?? $rowCount;
         return $count > 0 ? ($summary['missing'] ?? 0) / $count : 0;
@@ -14,7 +16,7 @@
         <summary class="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-4 [&::-webkit-details-marker]:hidden">
             <span>
                 <span class="block font-semibold text-slate-900 dark:text-slate-100">Columns</span>
-                <span class="mt-1 block text-xs text-slate-500 dark:text-slate-400">Summaries over all {{ number_format($rowCount) }} rows, computed before publishing.</span>
+                <span class="mt-1 block text-xs text-slate-500 dark:text-slate-400">Summaries{{ count($columns) < $columnCount ? ' of '.number_format(count($columns)).' of '.number_format($columnCount).' columns' : '' }} over all {{ number_format($rowCount) }} rows, computed before publishing.</span>
             </span>
             <svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor" class="size-4 shrink-0 text-slate-400 transition-transform group-open:rotate-180"><path fill-rule="evenodd" d="M5.22 8.22a.75.75 0 0 1 1.06 0L10 11.94l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 9.28a.75.75 0 0 1 0-1.06Z" clip-rule="evenodd" /></svg>
         </summary>

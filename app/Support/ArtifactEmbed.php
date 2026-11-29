@@ -146,6 +146,8 @@ class ArtifactEmbed
         $spec = $kind === 'vega-lite' ? ($described ? PlotDescription::embedSpec($version) : ArtifactPreview::vegaLiteSpec($version)) : null;
         $image = $kind === 'image' || $described ? ['url' => self::imageUrl($version), 'content_type' => self::contentType($version)] + self::imageSize($version) : null;
         $title = $document->title ?: $document->slug;
+        // Cut before the alt text, so it describes the rows the embed holds
+        $data = $kind === 'page' ? null : self::compact($data);
         $alt = $described && ($text = PlotDescription::text($version)) !== null ? $text : EmbedAlt::for($kind, $title, $data);
         // The option rides on both links, so a site that fetches again keeps it
         $option = $codeOnly ? '?output=none' : '';
@@ -167,7 +169,7 @@ class ArtifactEmbed
             'author' => self::author($owner),
             'provider' => ['name' => self::providerName(), 'url' => self::providerUrl()],
             'attribution' => ['text' => self::providerName(), 'url' => $url],
-            'data' => $kind === 'page' ? null : self::compact($data),
+            'data' => $data,
             'spec' => $spec,
             'image' => $image,
         ], $document->display);
