@@ -19,9 +19,9 @@ class ChartPage
     public const FILENAME = 'chart.html';
 
     /** Raised when the page's HTML changes, so stored pages are built again on their next view. */
-    private const PAGE_VERSION = 4;
+    private const PAGE_VERSION = 5;
 
-    /** framework-embed's bundle, vendored with Cloud. The page uses its darkLiteralColors() for literal greys in dark mode. */
+    /** framework-embed's bundle, vendored with Cloud. The page uses its darkLiteralColors() for literal greys in dark mode and fitChart() to fit facets to the frame. */
     private const EMBED_BUNDLE = 'vendor/framework-embed/framework-embed.iife.js';
 
     /** The sandbox the chart draws in: scripts from the pinned chart libraries only, no network. */
@@ -67,7 +67,7 @@ class ChartPage
     /**
      * A single view without a width fills the frame, as in framework-embed. Otherwise
      * Vega-Lite gives each band 20 pixels and a three-bar chart is 60 pixels wide.
-     * Composite and faceted views keep their own sizes.
+     * Composite views keep their own sizes; the page fits a facet's panels to the frame with framework-embed's fitChart().
      *
      * @param  array<string, mixed>  $spec
      * @return array<string, mixed>

@@ -172,6 +172,8 @@ class ContentWorkerTest extends TestCase
         // framework-embed's bundle is inline, and phiz draws through it so literal greys follow a dark page
         $this->assertStringContainsString('window.FrameworkEmbed', $stored);
         $this->assertStringContainsString('Phiz.embed = function', $stored);
+        // and fits a facet's panels to the frame through its fitChart
+        $this->assertStringContainsString('window.FrameworkEmbed.fitChart', $stored);
         $this->assertStringNotContainsString('</script', ChartPage::embedBundle());
 
         $html = $this->get('https://app.example.test/d/'.$version->document->key)->assertOk()->getContent();
