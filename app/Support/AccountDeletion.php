@@ -143,6 +143,8 @@ class AccountDeletion
         $copy->key = Library::uniqueKey(Facet::query(), $facet->key, $ownerId);
         $copy->visibility = 'private';
         $copy->forked_from_id = null;
+        // The copy gets its own link key when it is saved
+        $copy->public_key = null;
         $copy->save();
 
         $map = [];

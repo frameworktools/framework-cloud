@@ -78,10 +78,11 @@ class OwnershipTest extends TestCase
     public function test_a_skill_links_to_its_page_and_to_the_editor_only_for_its_owner(): void
     {
         $page = route('skills.show', $this->skill);
+        $public = $this->skill->publicUrl();
         $this->as($this->owner)->getJson('/api/v1/skills/penguin-checks')->assertOk()
-            ->assertJsonPath('url', route('skills.edit', $this->skill))->assertJsonPath('public_url', $page);
+            ->assertJsonPath('url', route('skills.edit', $this->skill))->assertJsonPath('public_url', $public);
         $this->as(User::factory()->create())->getJson('/api/v1/skills/penguin-checks')->assertOk()
-            ->assertJsonPath('url', $page)->assertJsonPath('public_url', $page);
+            ->assertJsonPath('url', $page)->assertJsonPath('public_url', $public);
 
         $this->skill->update(['visibility' => 'private']);
         $this->as($this->owner)->getJson('/api/v1/skills/penguin-checks')->assertOk()
