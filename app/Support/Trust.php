@@ -48,16 +48,42 @@ class Trust
      */
     public static function blockedFiles(array $layer): array
     {
-        return array_values(array_filter(array_keys((array) ($layer['files'] ?? [])), function (string $path) {
-            // Compare without a leading ./ or /, keeping dot files' dots
-            $path = preg_replace('#^(\./|/)+#', '', str_replace('\\', '/', $path));
-            foreach (self::UNTRUSTED_PATHS as $blocked) {
-                if (str_ends_with($blocked, '/') ? str_starts_with($path, $blocked) : strcasecmp($path, $blocked) === 0) {
-                    return true;
-                }
-            }
+        return array_values(array_filter(array_map('strval', array_keys((array) ($layer['files'] ?? []))), self::isBlocked(...)));
+    }
 
-            return false;
-        }));
+    /** A layer without the files someone else's content may not write. */
+    public static function withoutBlockedFiles(array $layer): array
+    {
+        foreach (self::blockedFiles($layer) as $path) {
+            unset($layer['files'][$path]);
+        }
+        if (($layer['files'] ?? null) === []) {
+            unset($layer['files']);
+        }
+
+        return $layer;
+    }
+
+    private static function isBlocked(string $path): bool
+    {
+        // Compare in lower case, as written on a case-insensitive file system,
+        // without ./ and with .. resolved, keeping dot files' dots
+        $segments = [];
+        foreach (explode('/', strtolower(str_replace('\\', '/', $path))) as $segment) {
+            match ($segment) {
+                '', '.' => null,
+                '..' => array_pop($segments),
+                default => $segments[] = $segment,
+            };
+        }
+        $path = implode('/', $segments);
+        foreach (self::UNTRUSTED_PATHS as $blocked) {
+            $blocked = strtolower($blocked);
+            if (str_ends_with($blocked, '/') ? str_starts_with($path, $blocked) : $path === $blocked) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

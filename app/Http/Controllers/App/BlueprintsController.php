@@ -12,6 +12,7 @@ use App\Support\DefaultsPreview;
 use App\Support\Library;
 use App\Support\ProjectDefaults;
 use App\Support\Share;
+use App\Support\Trust;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -204,8 +205,15 @@ class BlueprintsController extends Controller
         $workflow = collect([$chosen['workflow'] ?? null, $source->default_workflow[$language] ?? null, ProjectDefaults::WORKFLOWS[$language]])
             ->first(fn ($workflow) => in_array($workflow, $combinations[$language] ?? [], true)) ?? $combinations[$language][0];
         $compatibility = BlueprintInput::compatibility(['language' => $language, 'workflow' => $workflow]) + $source->only(Blueprint::COMPATIBILITY);
+        $layer = $source->layer ?? [];
+        // A copy becomes the person's own content, so it leaves out the files
+        // that someone else's content can't write
+        if ($blueprint->user_id !== null && $blueprint->user_id !== $user->id) {
+            $layer = Trust::withoutBlockedFiles($layer);
+            $compatibility['requires'] = Trust::withoutBlockedFiles((array) ($compatibility['requires'] ?? []));
+        }
 
-        $copy = DB::transaction(function () use ($user, $blueprint, $source, $language, $compatibility) {
+        $copy = DB::transaction(function () use ($user, $blueprint, $source, $language, $compatibility, $layer) {
             $copy = Blueprint::create([
                 'user_id' => $user->id,
                 'key' => Library::uniqueKey(Blueprint::query(), $blueprint->name, $user->id),
@@ -219,7 +227,7 @@ class BlueprintsController extends Controller
             $copy->publish(
                 $source->base,
                 $source->facetVersions->pluck('id')->all(),
-                $source->layer ?? [],
+                $layer,
                 "Forked from {$blueprint->handle} v{$source->version}",
                 // A copy pins the language and notebook format being browsed.
                 $compatibility,
