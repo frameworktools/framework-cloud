@@ -18,12 +18,13 @@ const saved = computed(() => ({
     'email-changed': 'Email changed.',
 })[page.props.flash.status]);
 const emailDescription = computed(() => props.profile.pending_email
-    ? `Private address for sign-in and account messages. ${props.profile.pending_email} takes effect when you open the link sent to it.`
+    ? `Private address for sign-in and account messages. ${props.profile.pending_email} takes effect when you open the link sent to it. Enter ${props.profile.email} to keep your current email.`
     : 'Private address for sign-in and account messages.');
 
 const form = useForm({
     name: props.profile.name,
-    email: props.profile.email,
+    // The pending email, so saving other details keeps it
+    email: props.profile.pending_email ?? props.profile.email,
     handle: props.profile.handle ?? '',
     profile_public: props.profile.profile_public,
 });

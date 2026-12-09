@@ -4,10 +4,12 @@ namespace Tests\Feature\Auth;
 
 use App\Mail\EmailChangeMail;
 use App\Mail\MagicLinkMail;
+use App\Http\Controllers\Settings\AccountController;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\URL;
+use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\GithubProvider;
 use Laravel\Socialite\Two\User as SocialiteUser;
@@ -99,6 +101,64 @@ class EmailChangeTest extends TestCase
 
         // A tampered link is refused
         $this->actingAs($user)->get(str_replace('second%40', 'third%40', $urls[1]))->assertForbidden();
+    }
+
+    public function test_saving_other_details_keeps_a_pending_email(): void
+    {
+        Mail::fake();
+        $user = User::factory()->create(['email' => 'old@example.org', 'pending_email' => 'new@example.org']);
+
+        // The form sends the pending email back with a new name
+        $this->changeEmail($user, 'new@example.org')->assertSessionHas('status', 'profile-updated');
+        Mail::assertNothingSent();
+        $this->assertSame('new@example.org', $user->fresh()->pending_email);
+
+        // Sending the current email cancels the change
+        $this->changeEmail($user->fresh(), 'old@example.org')->assertSessionHas('status', 'profile-updated');
+        $this->assertNull($user->fresh()->pending_email);
+    }
+
+    public function test_confirmation_emails_are_limited_each_hour(): void
+    {
+        Mail::fake();
+        $user = User::factory()->create(['email' => 'old@example.org']);
+        foreach (range(1, AccountController::CONFIRMATIONS_PER_HOUR) as $n) {
+            $this->changeEmail($user->fresh(), "new{$n}@example.org")->assertSessionHas('status', 'email-change-sent');
+        }
+
+        $this->changeEmail($user->fresh(), 'one-more@example.org')->assertSessionHasErrors('email');
+        $this->assertSame('new'.AccountController::CONFIRMATIONS_PER_HOUR.'@example.org', $user->fresh()->pending_email);
+        $this->actingAs($user->fresh())->post('/verify-email/send')->assertSessionHasErrors('email');
+        Mail::assertSentCount(AccountController::CONFIRMATIONS_PER_HOUR);
+    }
+
+    public function test_a_released_account_enters_another_email_when_its_own_is_taken(): void
+    {
+        Mail::fake();
+        $user = User::factory()->unverified()->create(['email' => 'unconfirmed-1-abc@unconfirmed.invalid', 'pending_email' => 'taken@example.org']);
+        User::factory()->create(['email' => 'taken@example.org']);
+
+        // No link goes to an address someone else holds
+        $this->actingAs($user)->post('/verify-email/send')->assertSessionHasErrors('email');
+        Mail::assertNothingSent();
+
+        $this->get('/verify-email')->assertInertia(fn (Assert $page) => $page->where('pendingEmail', 'taken@example.org')->where('placeholder', true));
+        $this->patch('/verify-email/email', ['email' => 'taken@example.org'])->assertSessionHasErrors('email');
+        $this->patch('/verify-email/email', ['email' => 'mine@example.org'])->assertSessionHas('status', 'verification-link-sent');
+        $this->assertSame('mine@example.org', $user->fresh()->pending_email);
+
+        $url = null;
+        Mail::assertSent(EmailChangeMail::class, function (EmailChangeMail $mail) use (&$url) {
+            $url = $mail->url;
+
+            return $mail->hasTo('mine@example.org');
+        });
+        $this->get($url)->assertRedirect(route('account.account'));
+        $this->assertSame('mine@example.org', $user->fresh()->email);
+        $this->assertNotNull($user->fresh()->email_verified_at);
+
+        // A verified account changes its email in account settings
+        $this->patch('/verify-email/email', ['email' => 'other@example.org'])->assertForbidden();
     }
 
     public function test_keeping_the_same_email_sends_nothing(): void

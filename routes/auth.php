@@ -6,6 +6,7 @@ use App\Http\Controllers\Auth\PasswordController;
 use App\Http\Controllers\Auth\QuickLoginController;
 use App\Http\Controllers\Auth\VerifyEmailController;
 use App\Http\Controllers\Settings\AccountController;
+use App\Support\EmailClaims;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
@@ -76,8 +77,10 @@ Route::post('auth/magic/{token}', [MagicLinkController::class, 'consume'])
     ->name('magic-link.confirm');
 
 Route::middleware('auth')->group(function () {
-    Route::get('verify-email', fn () => Inertia::render('Auth/VerifyEmail'))
-        ->name('verification.notice');
+    Route::get('verify-email', fn (Request $request) => Inertia::render('Auth/VerifyEmail', [
+        'pendingEmail' => $request->user()->pending_email,
+        'placeholder' => EmailClaims::isPlaceholder($request->user()->email),
+    ]))->name('verification.notice');
 
     Route::get('verify-email/{id}/{hash}', VerifyEmailController::class)
         ->middleware(['signed', 'throttle:6,1'])
@@ -87,14 +90,8 @@ Route::middleware('auth')->group(function () {
     // was released (App\Support\EmailClaims) gets it back this way
     Route::get('account/email/confirm', [AccountController::class, 'confirmEmail'])->middleware(['signed', 'throttle:6,1'])->name('account.email.confirm');
 
-    Route::post('verify-email/send', function (Request $request) {
-        $user = $request->user();
-        $user->pending_email !== null
-            ? AccountController::sendConfirmation($user)
-            : $user->sendEmailVerificationNotification();
-
-        return back()->with('status', 'verification-link-sent');
-    })->middleware('throttle:6,1')->name('verification.send');
+    Route::post('verify-email/send', [AccountController::class, 'resend'])->middleware('throttle:6,1')->name('verification.send');
+    Route::patch('verify-email/email', [AccountController::class, 'pendingEmail'])->middleware('throttle:6,1')->name('verification.email');
 });
 
 Route::post('logout', function (Request $request) {
