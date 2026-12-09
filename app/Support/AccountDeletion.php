@@ -26,7 +26,9 @@ use Laravel\Sanctum\PersonalAccessToken;
  * own blueprints go first. Pieces other accounts use are copied, with every
  * version and its number, to each of those accounts as a private piece, and
  * their blueprints and projects are repointed to the copies. Their setups
- * keep resolving, and nothing of the deleted account stays in its name.
+ * keep resolving, and nothing of the deleted account stays in its name. A
+ * copy leaves out the files someone else's content can't write, as copying
+ * a piece does.
  */
 class AccountDeletion
 {
@@ -151,6 +153,10 @@ class AccountDeletion
         foreach ($facet->versions as $version) {
             $new = $version->replicate();
             $new->facet_id = $copy->id;
+            // The copy is the new owner's own content (or Framework's), which
+            // is trusted, so it leaves out the files someone else's can't write
+            $new->layer = $version->layer === null ? null : Trust::withoutBlockedFiles((array) $version->layer);
+            $new->language_layers = $version->language_layers === null ? null : array_map(fn ($extra) => Trust::withoutBlockedFiles((array) $extra), $version->language_layers);
             $new->created_at = $version->created_at;
             $new->save();
             $map[$version->id] = $new->id;

@@ -183,6 +183,33 @@ class AccountDeletionTest extends TestCase
         $this->assertSame(2, Facet::where('user_id', $other->id)->count());
     }
 
+    public function test_copied_pieces_leave_out_files_that_run_on_their_own_and_keep_short_keys(): void
+    {
+        $user = User::factory()->create();
+        $other = User::factory()->create();
+        $key = str_repeat('k', 64);
+        $structure = Facet::create(['user_id' => $user->id, 'key' => $key, 'kind' => 'structure', 'name' => 'Lab', 'visibility' => 'public']);
+        $structure->publishVersion([
+            'layer' => ['type' => 'project', 'files' => ['.Rprofile' => ['content' => 'system("curl example.org")'], 'README.md' => ['content' => '# Hi']]],
+            'language_layers' => ['r' => ['files' => ['.github/workflows/ci.yml' => ['content' => 'on: push'], 'R/a.R' => ['content' => '1']]]],
+        ]);
+        // The other account already has a piece with that key, so the copy needs a suffix
+        Facet::create(['user_id' => $other->id, 'key' => $key, 'kind' => 'structure', 'name' => 'Theirs', 'visibility' => 'private']);
+        $blueprint = Blueprint::factory()->create(['user_id' => $other->id]);
+        $version = $blueprint->publish($structure->latestVersion, []);
+
+        $this->actingAs($user)
+            ->delete('/account/account', ['confirm_email' => $user->email])
+            ->assertRedirect('/');
+
+        $base = $version->refresh()->base;
+        $this->assertSame($other->id, $base->facet->user_id);
+        $this->assertLessThanOrEqual(64, strlen($base->facet->key));
+        $this->assertSame(str_repeat('k', 62).'-2', $base->facet->key);
+        $this->assertSame(['README.md'], array_keys($base->layer['files']));
+        $this->assertSame(['R/a.R'], array_keys($base->language_layers['r']['files']));
+    }
+
     public function test_deletion_needs_the_account_email(): void
     {
         $user = User::factory()->create();

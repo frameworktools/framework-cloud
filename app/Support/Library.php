@@ -18,11 +18,14 @@ use Illuminate\Support\Str;
  */
 class Library
 {
-    /** A key from the name, unique among the owner's rows of that kind. */
+    /** The longest key: facets and skills store keys in 64 characters. */
+    public const KEY_LENGTH = 64;
+
+    /** A key from the name, unique among the owner's rows of that kind, at most KEY_LENGTH characters. */
     public static function uniqueKey(Builder $query, string $name, ?int $ownerId, ?int $ignoreId = null): string
     {
         $base = Str::slug($name) ?: 'untitled';
-        $key = $base;
+        $key = self::clampKey($base, '');
 
         for ($n = 2; ; $n++) {
             $taken = (clone $query)
@@ -35,8 +38,14 @@ class Library
                 return $key;
             }
 
-            $key = "{$base}-{$n}";
+            $key = self::clampKey($base, "-{$n}");
         }
+    }
+
+    /** A key with its suffix, the base shortened so both fit in KEY_LENGTH. */
+    private static function clampKey(string $base, string $suffix): string
+    {
+        return rtrim(substr($base, 0, self::KEY_LENGTH - strlen($suffix)), '-').$suffix;
     }
 
     public static function owner(Blueprint|Facet|Skill $row): ?array
