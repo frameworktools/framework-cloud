@@ -91,7 +91,7 @@ class GitHubLibraryController extends Controller
 
     public function publishSkill(Request $request, Skill $skill): RedirectResponse
     {
-        abort_unless($skill->isVisibleTo($request->user()), 404);
+        abort_unless($skill->isListedFor($request->user()), 404);
         $repo = $this->targetRepo($request);
 
         return $this->onGitHub(fn () => back()->with([
@@ -102,7 +102,7 @@ class GitHubLibraryController extends Controller
 
     public function publishFacet(Request $request, Facet $facet): RedirectResponse
     {
-        abort_unless($facet->isVisibleTo($request->user()), 404);
+        abort_unless($facet->isListedFor($request->user()), 404);
         $repo = $this->targetRepo($request);
 
         return $this->onGitHub(fn () => back()->with([

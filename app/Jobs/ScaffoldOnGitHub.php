@@ -31,6 +31,10 @@ class ScaffoldOnGitHub implements ShouldQueue
     public static function start(Project $project, array $target): void
     {
         $project->update(['scaffold_status' => 'pending', 'scaffold_error' => null, 'scaffold_run_url' => null, 'scaffold_repo' => $target['repository']]);
+        // The download would share what the private repository keeps private
+        if ($target['private'] && $project->public_download_key) {
+            $project->setPublicDownload(false);
+        }
         self::dispatch($project, $target['org'], $target['name'], $target['private']);
     }
 

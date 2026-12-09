@@ -11,7 +11,7 @@ import UiTabs from '@/Components/UiTabs.vue';
 import ShareQrBody from '@/Components/ShareQrBody.vue';
 import ShareEmbedBody from '@/Components/ShareEmbedBody.vue';
 
-// target: { type: 'artifact' | 'report' | 'collection' | 'blueprint' | 'project', id, title, settings? (href), onSettings? (instead of settings), view?: 'link' | 'embed' }
+// target: { type: 'artifact' | 'report' | 'collection' | 'blueprint' | 'skill' | 'piece' | 'project', id, title, settings? (href), onSettings? (instead of settings), view?: 'link' | 'embed' }
 const props = defineProps({ target: { type: Object, default: null } });
 const emit = defineEmits(['close']);
 const page = usePage();

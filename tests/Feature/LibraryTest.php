@@ -340,7 +340,10 @@ class LibraryTest extends TestCase
         $this->assertSame('@erik/public', $public->handle);
 
         $this->actingAs($viewer)->get("/blueprints/{$private->id}")->assertNotFound();
-        $this->actingAs($viewer)->get("/blueprints/{$unlisted->id}")->assertOk();
+        // An unlisted blueprint opens by its link key, never its id alone
+        $this->actingAs($viewer)->get("/blueprints/{$unlisted->id}")->assertNotFound();
+        $unlisted->publicUrl();
+        $this->actingAs($viewer)->get("/blueprints/{$unlisted->id}?key={$unlisted->public_key}")->assertOk();
         $this->actingAs($viewer)->get("/blueprints/{$public->id}/edit")->assertForbidden();
         $this->actingAs($viewer)->put("/blueprints/{$public->id}", $this->blueprintPayload())->assertForbidden();
 

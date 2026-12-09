@@ -45,6 +45,35 @@ class Facet extends Model
 
     protected $appends = ['handle'];
 
+    // The link key opens an unlisted piece, so it leaves only through publicUrl()
+    protected $hidden = ['public_key'];
+
+    /**
+     * Whether anyone may open its public page: structures, package sets, and
+     * skill sets that are Framework's own, public, or unlisted.
+     */
+    public function isPublic(): bool
+    {
+        return in_array($this->kind, self::AUTHORED, true)
+            && ($this->isSystem() || in_array($this->visibility, ['public', 'unlisted'], true));
+    }
+
+    /** Its public page. Null while private. */
+    public function publicUrl(): ?string
+    {
+        if (! $this->isPublic()) {
+            return null;
+        }
+
+        return route('pieces.public', $this->linkKey());
+    }
+
+    /** Where a short link to it goes. */
+    public function shareUrl(): ?string
+    {
+        return $this->publicUrl();
+    }
+
     protected function versionModel(): string
     {
         return FacetVersion::class;

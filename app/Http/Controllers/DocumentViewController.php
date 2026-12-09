@@ -36,12 +36,12 @@ class DocumentViewController extends Controller
 {
     public function show(string $key): Response|RedirectResponse
     {
-        return $this->page($this->byKey($key));
+        return $this->page($this->openable($key));
     }
 
     public function showVersion(string $key, int $number): Response|RedirectResponse
     {
-        $document = $this->byKey($key);
+        $document = $this->openable($key);
 
         return $this->toLatest($document, $number, fn () => $document->publicUrl()) ?? $this->page($document, $number);
     }
@@ -60,12 +60,12 @@ class DocumentViewController extends Controller
 
     public function raw(string $key): StreamedResponse|RedirectResponse
     {
-        return $this->serveEntry($this->byKey($key)->latestVersion());
+        return $this->serveEntry($this->openable($key)->latestVersion());
     }
 
     public function versionRaw(string $key, int $number): StreamedResponse|RedirectResponse
     {
-        $document = $this->byKey($key);
+        $document = $this->openable($key);
 
         return $this->toLatest($document, $number, fn () => route('documents.raw', ['key' => $key])) ?? $this->serveEntry($this->version($document, $number));
     }
@@ -76,12 +76,12 @@ class DocumentViewController extends Controller
      */
     public function asset(string $key, string $path): StreamedResponse|RedirectResponse
     {
-        return $this->serveAsset($this->byKey($key)->latestVersion(), $path);
+        return $this->serveAsset($this->openable($key)->latestVersion(), $path);
     }
 
     public function versionAsset(string $key, int $number, string $path): StreamedResponse|RedirectResponse
     {
-        $document = $this->byKey($key);
+        $document = $this->openable($key);
 
         return $this->toLatest($document, $number, fn () => route('documents.asset', ['key' => $key, 'path' => $path])) ?? $this->serveAsset($this->version($document, $number), $path);
     }
@@ -154,7 +154,7 @@ class DocumentViewController extends Controller
 
     public function unlock(Request $request, string $key): RedirectResponse
     {
-        $document = $this->byKey($key);
+        $document = $this->openable($key);
         $validated = $request->validate(['password' => ['required', 'string', 'max:200'], 'version' => ['sometimes', 'nullable', 'integer', 'min:1']]);
         if (! $document->isPasswordProtected() || ! Hash::check($validated['password'], $document->password_hash)) {
             throw ValidationException::withMessages(['password' => 'The password is incorrect.']);
@@ -166,12 +166,12 @@ class DocumentViewController extends Controller
 
     public function download(string $key): StreamedResponse|RedirectResponse
     {
-        return $this->serveDownload($this->byKey($key)->latestVersion());
+        return $this->serveDownload($this->openable($key)->latestVersion());
     }
 
     public function versionDownload(string $key, int $number): StreamedResponse|RedirectResponse
     {
-        $document = $this->byKey($key);
+        $document = $this->openable($key);
 
         return $this->toLatest($document, $number, fn () => route('documents.download', ['key' => $key])) ?? $this->serveDownload($this->version($document, $number));
     }
@@ -272,6 +272,15 @@ class DocumentViewController extends Controller
     private function byKey(string $key): Document
     {
         return Document::where('key', $key)->whereHas('project')->with('project.user')->firstOrFail();
+    }
+
+    /** By key, for readers: a private artifact looks missing to anyone but its owner. */
+    private function openable(string $key): Document
+    {
+        $document = $this->byKey($key);
+        abort_if($document->visibility === 'private' && ! $document->canRead(), 404);
+
+        return $document;
     }
 
     private function byReadable(string $handle, string $project, string $slug): Document

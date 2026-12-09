@@ -4,7 +4,9 @@ namespace App\Models\Concerns;
 
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Str;
 
 /**
  * Ownership and visibility for things people share and remix: blueprints,
@@ -14,6 +16,30 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 trait Shareable
 {
     public const VISIBILITIES = ['private', 'unlisted', 'public'];
+
+    protected static function bootShareable(): void
+    {
+        // Every row has its link key from the start. Returns nothing, since a
+        // value would halt the model's later creating listeners.
+        static::creating(function (Model $model): void {
+            $model->public_key ??= Str::random(16);
+        });
+    }
+
+    /**
+     * Its link key. A row without one gets one only if the column is still
+     * empty, so concurrent requests all return the first key stored.
+     */
+    public function linkKey(): string
+    {
+        if (! $this->public_key) {
+            static::withoutGlobalScopes()->whereKey($this->getKey())->whereNull('public_key')->update(['public_key' => Str::random(16)]);
+            $this->public_key = static::withoutGlobalScopes()->whereKey($this->getKey())->value('public_key');
+            $this->syncOriginalAttribute('public_key');
+        }
+
+        return $this->public_key;
+    }
 
     public function owner(): BelongsTo
     {
@@ -49,11 +75,37 @@ trait Shareable
         });
     }
 
+    /**
+     * Whether a handle may name it, as blueprints and the API resolve
+     * handles: system, their own, public, or unlisted. Pages that open a
+     * row by its id use isOpenTo().
+     */
     public function isVisibleTo(?User $user): bool
     {
         return $this->isSystem()
             || in_array($this->visibility, ['public', 'unlisted'], true)
             || ($user && $this->user_id === $user->id);
+    }
+
+    /** Whether it appears in the user's listings: system, their own, or public. */
+    public function isListedFor(?User $user): bool
+    {
+        return $this->isSystem()
+            || $this->visibility === 'public'
+            || ($user && $this->user_id === $user->id);
+    }
+
+    /**
+     * Whether the user may open it by id: listed for them, or unlisted with
+     * its link key. Ids are sequential, so an unlisted row needs the key.
+     * Blueprints, skills, and pieces each have a link key.
+     */
+    public function isOpenTo(?User $user, mixed $key = null): bool
+    {
+        $own = $this->getAttribute('public_key');
+
+        return $this->isListedFor($user)
+            || ($this->visibility === 'unlisted' && is_string($key) && is_string($own) && $own !== '' && hash_equals($own, $key));
     }
 
     /** Owners edit their own rows; admins edit system rows. */

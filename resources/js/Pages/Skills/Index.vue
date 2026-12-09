@@ -12,6 +12,7 @@ import UiLink from '@/Components/UiLink.vue';
 import PageHeader from '@/Components/PageHeader.vue';
 import LanguageTabs from '@/Components/LanguageTabs.vue';
 import GitHubImport from '@/Components/GitHubImport.vue';
+import ShareDialog from '@/Components/ShareDialog.vue';
 import { group, groups, languageNames, languageTab, rememberLanguage } from '@/library.js';
 import SkillCategories from '@/Components/SkillCategories.vue';
 import UiBadge from '@/Components/UiBadge.vue';
@@ -40,9 +41,14 @@ const fork = id => router.post(`/skills/${id}/fork`);
 const removeItem = async (item) => {
     if (await ask(`Delete ${item.name}? This can't be undone.`)) router.delete(`/skills/${item.id}`, { preserveScroll: true });
 };
+const shareTarget = ref(null);
 const menuFor = (item) => [
     item.editable && !item.is_system ? { label: 'Edit', href: `/skills/${item.id}/edit` } : { label: 'Copy and edit', onSelect: () => fork(item.id) },
-    ...(item.editable && !item.is_system ? [{ label: 'Copy and edit', onSelect: () => fork(item.id) }, { divider: true }, { label: 'Delete', danger: true, onSelect: () => removeItem(item) }] : []),
+    ...(item.editable && !item.is_system ? [{ label: 'Copy and edit', onSelect: () => fork(item.id) }] : []),
+    ...(item.public_url || (item.editable && !item.is_system) ? [{ divider: true }] : []),
+    ...(item.public_url ? [{ label: 'Public page', href: item.public_url, external: true }] : []),
+    ...(item.editable && !item.is_system ? [{ label: 'Share', onSelect: () => { shareTarget.value = { type: 'skill', id: item.id, title: item.name, settings: `/skills/${item.id}/edit` }; } }] : []),
+    ...(item.editable && !item.is_system ? [{ divider: true }, { label: 'Delete', danger: true, onSelect: () => removeItem(item) }] : []),
 ];
 </script>
 
@@ -120,6 +126,7 @@ const menuFor = (item) => [
                 <UiButton v-if="filtered" variant="ghost" class="mt-3" @click="clear">Clear filters</UiButton>
                 <UiButton v-else href="/skills/create" variant="ghost" class="mt-3">Create a {{ languageNames[language] }} skill</UiButton>
             </div>
+            <ShareDialog :target="shareTarget" @close="shareTarget = null" />
         </div>
     </AppLayout>
 </template>

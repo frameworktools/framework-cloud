@@ -70,7 +70,7 @@ class ContentHostTest extends TestCase
         [$user, $version] = $this->publish('private');
         $key = $version->document->key;
 
-        $this->get("https://app.example.test/d/{$key}/raw")->assertForbidden();
+        $this->get("https://app.example.test/d/{$key}/raw")->assertNotFound();
         $raw = $this->actingAs($user)->get("https://app.example.test/d/{$key}/raw")->assertRedirect();
         $this->assertStringStartsWith(self::CONTENT.'/d/'.$key.'/content/1/', $raw->headers->get('Location'));
 

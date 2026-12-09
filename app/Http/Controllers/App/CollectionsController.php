@@ -47,7 +47,7 @@ class CollectionsController extends Controller
         $data = $request->validate(['title' => ['required', 'string', 'max:255']]);
         $collection = Collection::create([
             ...$data, 'project_id' => $project->id, 'key' => Str::lower(Str::random(24)),
-            'slug' => Str::slug($data['title']).'-'.Str::lower(Str::random(8)), 'visibility' => 'private',
+            'slug' => Collection::slugFor($data['title']), 'visibility' => 'private',
         ]);
 
         return redirect('/collections/'.$collection->id.'/edit');
@@ -79,13 +79,8 @@ class CollectionsController extends Controller
             'expires_at' => ['sometimes', 'nullable', 'date'],
             'password' => ['nullable', 'string', 'min:8', 'max:255'], 'remove_password' => ['sometimes', 'boolean'],
         ]);
-        if (($data['visibility'] ?? null) === 'public') {
-            $blocking = $collection->items()->with('document:id,title,slug')
-                ->whereHas('document', fn ($q) => $q->where('visibility', '!=', 'public'))->get()
-                ->map(fn ($item) => '“'.($item->document->title ?? $item->document->slug).'”');
-            if ($blocking->isNotEmpty()) {
-                throw ValidationException::withMessages(['visibility' => 'Public collections can contain only public artifacts. Make these public or remove them: '.$blocking->join(', ', ' and ').'.']);
-            }
+        if (isset($data['visibility']) && ($problem = $collection->visibilityProblem($data['visibility']))) {
+            throw ValidationException::withMessages(['visibility' => $problem]);
         }
         $attributes = collect($data)->only(['title', 'description', 'visibility'])->all();
         if (array_key_exists('expires_at', $data)) {
@@ -180,6 +175,9 @@ class CollectionsController extends Controller
     {
         if ($collection->visibility === 'public' && $document->visibility !== 'public') {
             throw ValidationException::withMessages(['document_id' => 'Make this artifact public before adding it to a public collection.']);
+        }
+        if ($collection->visibility === 'unlisted' && $document->visibility === 'private') {
+            throw ValidationException::withMessages(['document_id' => 'Share this artifact before adding it to an unlisted collection.']);
         }
         if ($collection->visibility === 'unlisted' && $document->visibility === 'unlisted' && ! $confirmed) {
             throw ValidationException::withMessages(['share_unlisted' => 'Confirm sharing this unlisted artifact with collection readers.']);

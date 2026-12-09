@@ -12,7 +12,7 @@ import PageHeader from '@/Components/PageHeader.vue';
 import { ChevronLeftIcon } from '@heroicons/vue/24/outline';
 import LayerSummary from '@/Components/LayerSummary.vue';
 
-const props = defineProps({ blueprint: Object, version: Object, versions: Array, forked_from: Object, share: { type: Object, default: null } });
+const props = defineProps({ blueprint: Object, version: Object, versions: Array, forked_from: Object, share: { type: Object, default: null }, link_key: { type: String, default: null } });
 
 const page = usePage();
 const errors = computed(() => Object.values(page.props.errors ?? {}));
@@ -21,7 +21,7 @@ const fragments = computed(() => [props.version.base, ...props.version.facets]);
 const kindNames = { tool: 'Tool', package_set: 'Package set', skill_set: 'Skill set', setting: 'Setting', legacy: 'Older piece', retired: 'Older piece' };
 const outdated = computed(() => fragments.value.filter((f) => f.version < f.latest_version));
 
-const fork = () => router.post(`/blueprints/${props.blueprint.id}/fork`);
+const fork = () => router.post(`/blueprints/${props.blueprint.id}/fork`, props.link_key ? { key: props.link_key } : {});
 const destroy = async () => {
     if (await ask(`Delete ${props.blueprint.name}? This can't be undone.`)) {
         router.delete(`/blueprints/${props.blueprint.id}`);
@@ -111,7 +111,7 @@ const date = (value) => new Date(value).toLocaleDateString();
                     <nav class="flex flex-col gap-1">
                         <Link
                             v-for="v in [...versions].reverse()" :key="v.id"
-                            :href="`/blueprints/${blueprint.id}?version=${v.version}`"
+                            :href="`/blueprints/${blueprint.id}?version=${v.version}${link_key ? `&key=${encodeURIComponent(link_key)}` : ''}`"
                             class="rounded-md px-2 py-1.5 text-sm transition"
                             :class="v.version === version.version
                                 ? 'bg-white font-medium text-sky-700 shadow-xs ring-1 ring-slate-200 dark:bg-slate-900 dark:text-sky-400 dark:ring-slate-700'

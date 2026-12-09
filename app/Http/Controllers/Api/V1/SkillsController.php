@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Models\Skill;
 use App\Models\User;
+use App\Support\Share;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -111,7 +112,12 @@ class SkillsController extends Controller
             'editable' => $skill->user_id === $user->id,
             'language' => $language,
             'content' => $skill->latestVersion?->contentFor($language),
-            'url' => route('skills.edit', $skill),
+            // The account's own skill opens in the editor; another's unlisted one needs its link key
+            'url' => $skill->user_id === $user->id ? route('skills.edit', $skill) : $skill->appUrl(),
+            // Anyone can open it; null while the skill is private
+            'public_url' => $skill->publicUrl(),
+            // Short link and QR code (SVG, PNG) for slides; null while private
+            'share' => Share::for($skill),
         ];
     }
 

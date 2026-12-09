@@ -9,7 +9,6 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
-use Illuminate\Support\Str;
 
 /**
  * A Blueprint is a recipe for a project: a base facet (the project type),
@@ -29,29 +28,37 @@ class Blueprint extends Model
 
     protected $appends = ['handle'];
 
+    // The link key opens an unlisted blueprint, so it leaves only through publicUrl()
+    protected $hidden = ['public_key'];
+
     /** Whether anyone may open its public page: Framework's own, and public or unlisted ones. */
     public function isPublic(): bool
     {
         return $this->isSystem() || in_array($this->visibility, ['public', 'unlisted'], true);
     }
 
-    /** Its public page, made the first time it's asked for. Null while private. */
+    /** Its public page. Null while private. */
     public function publicUrl(): ?string
     {
         if (! $this->isPublic()) {
             return null;
         }
-        if (! $this->public_key) {
-            $this->forceFill(['public_key' => Str::random(16)])->saveQuietly();
-        }
 
-        return route('blueprints.public', $this->public_key);
+        return route('blueprints.public', $this->linkKey());
     }
 
     /** Where a short link to it goes. */
     public function shareUrl(): ?string
     {
         return $this->publicUrl();
+    }
+
+    /** Its page in the app. An unlisted blueprint's carries its link key, since ids are sequential. */
+    public function appUrl(): string
+    {
+        $unlisted = $this->visibility === 'unlisted' && ! $this->isSystem();
+
+        return route('blueprints.show', ['blueprint' => $this->id] + ($unlisted && $this->publicUrl() ? ['key' => $this->public_key] : []));
     }
 
     /**

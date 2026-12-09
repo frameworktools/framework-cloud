@@ -33,7 +33,7 @@ class CollectionsController extends Controller
         $collection = Collection::create([
             'project_id' => $project->id, 'key' => Str::lower(Str::random(24)),
             'title' => $data['title'], 'description' => $data['description'] ?? null,
-            'slug' => $data['slug'] ?? Str::slug($data['title']).'-'.Str::lower(Str::random(8)),
+            'slug' => $data['slug'] ?? Collection::slugFor($data['title']),
             'visibility' => $data['visibility'] ?? 'private',
             'password_hash' => ! empty($data['password']) ? Hash::make($data['password']) : null,
         ]);
@@ -55,6 +55,9 @@ class CollectionsController extends Controller
         }
         if ($collection->visibility === 'public' && $document->visibility !== 'public') {
             throw ValidationException::withMessages(['document_id' => 'Public collections require public artifacts.']);
+        }
+        if ($collection->visibility === 'unlisted' && $document->visibility === 'private') {
+            throw ValidationException::withMessages(['document_id' => 'Unlisted collections cannot contain private artifacts.']);
         }
         if ($collection->visibility === 'unlisted' && $document->visibility === 'unlisted' && empty($data['share_unlisted'])) {
             throw ValidationException::withMessages(['share_unlisted' => 'Confirm sharing this unlisted artifact with collection readers.']);

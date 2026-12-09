@@ -6,9 +6,12 @@ use App\Http\Controllers\Controller;
 use App\Models\Blueprint;
 use App\Models\Collection;
 use App\Models\Document;
+use App\Models\Facet;
 use App\Models\Project;
 use App\Models\Report;
+use App\Models\Skill;
 use App\Support\ArtifactEmbed;
+use App\Support\ReportPublisher;
 use App\Support\Share;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
@@ -43,6 +46,7 @@ class ShareController extends Controller
             $model instanceof Project => $model->setPublicDownload(true),
             $model instanceof Document => $this->openDocument($model, $visibility),
             $model instanceof Collection => $this->openCollection($model, $visibility),
+            $model instanceof Report => app(ReportPublisher::class)->share($model, $visibility),
             default => $model->update(['visibility' => $visibility]),
         };
 
@@ -59,12 +63,8 @@ class ShareController extends Controller
 
     private function openCollection(Collection $collection, string $visibility): void
     {
-        if ($visibility === 'public') {
-            $blocking = $collection->items()->with('document')->whereHas('document', fn ($q) => $q->where('visibility', '!=', 'public'))->get()
-                ->map(fn ($item) => $item->document->title ?? $item->document->slug);
-            if ($blocking->isNotEmpty()) {
-                throw ValidationException::withMessages(['visibility' => 'Public collections can contain only public artifacts. Make these public or remove them: '.$blocking->join(', ', ' and ').'.']);
-            }
+        if ($problem = $collection->visibilityProblem($visibility)) {
+            throw ValidationException::withMessages(['visibility' => $problem]);
         }
         $collection->update(['visibility' => $visibility]);
     }
@@ -78,6 +78,7 @@ class ShareController extends Controller
             'reason' => Share::shareable($model) ? null : match ($type) {
                 'project' => 'Sharing a project gives it a public download link: anyone with it can download the project as a zip.',
                 'blueprint' => 'The blueprint is private. To share it, make it public or open it to anyone with the link.',
+                'skill' => 'The skill is private. To share it, make it public or open it to anyone with the link.',
                 default => 'It\'s private. To share it, make it public or open it to anyone with the link.',
             },
         ]);
@@ -122,6 +123,8 @@ class ShareController extends Controller
             'report' => Report::whereIn('project_id', $projects)->findOrFail($id),
             'collection' => Collection::whereIn('project_id', $projects)->findOrFail($id),
             'blueprint' => Blueprint::where('user_id', $user->id)->findOrFail($id),
+            'skill' => Skill::where('user_id', $user->id)->findOrFail($id),
+            'piece' => Facet::where('user_id', $user->id)->whereIn('kind', Facet::AUTHORED)->findOrFail($id),
             'project' => $user->projects()->findOrFail($id),
         };
 

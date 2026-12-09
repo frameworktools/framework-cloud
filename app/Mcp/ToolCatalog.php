@@ -267,7 +267,7 @@ class ToolCatalog
                 'path_params' => ['skill' => ['type' => 'string', 'description' => 'The skill key from skills_list, such as framework-reports, framework/framework-reports, or @owner/name.']],
                 'query' => ['language' => ['type' => 'string', 'enum' => ['r', 'python', 'stata'], 'description' => 'The language version to read. Defaults to the skill\'s first.']],
                 'title' => 'Show a skill',
-                'description' => 'One skill\'s SKILL.md text, its version, whether this account can change it, and public_url, the page anyone can open (null while private).',
+                'description' => 'One skill\'s SKILL.md text, its version, whether this account can change it, public_url, the page anyone can open, and share, its link and QR code images for slides (both null while private). An unlisted skill opens only by public_url.',
             ],
             'skills_create' => [
                 'level' => self::FULL, 'method' => 'POST', 'path' => '/skills',
@@ -419,7 +419,7 @@ class ToolCatalog
             'properties' => [
                 'content' => ['type' => 'string', 'description' => 'The whole SKILL.md: frontmatter (name:, description:) and the instructions. Up to 64 KB.'],
                 'language' => ['type' => 'string', 'enum' => ['r', 'python', 'stata'], 'description' => 'For a skill with a version per language: which one this text is.'],
-                'visibility' => ['type' => 'string', 'enum' => ['private', 'unlisted', 'public']],
+                'visibility' => ['type' => 'string', 'enum' => ['private', 'unlisted', 'public'], 'description' => 'Defaults to private. Public and unlisted skills get a page anyone can open, with a QR code; unlisted ones stay out of listings and open only by that link. Make one public or unlisted only when the user asks.'],
                 'notes' => ['type' => 'string', 'description' => 'A short note for the version history.'],
                 'expected_version' => ['type' => 'integer', 'minimum' => 1, 'description' => 'For updates: the version you read. A newer one stops the save.'],
             ],

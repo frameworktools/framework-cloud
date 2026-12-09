@@ -73,7 +73,7 @@ class BlueprintsController extends Controller
      */
     public function previewBlueprint(Request $request, Blueprint $blueprint): JsonResponse
     {
-        abort_unless($blueprint->isVisibleTo($request->user()) && $blueprint->latestVersion, 404);
+        abort_unless($blueprint->isOpenTo($request->user(), $request->input('key')) && $blueprint->latestVersion, 404);
         $data = $request->validate([
             'language' => ['required', Rule::in(Project::LANGUAGES)],
             'workflow' => ['nullable', Rule::in(ProjectDefaults::WORKFLOW_KEYS)],
@@ -115,7 +115,7 @@ class BlueprintsController extends Controller
 
         if ($from = $request->integer('from')) {
             $source = Blueprint::with(Library::BLUEPRINT_WITH)->find($from);
-            $start = $source?->isVisibleTo($request->user()) ? BlueprintInput::start($source->latestVersion, Catalog::choices($source->latestVersion, $request->user()), $request->user()) : null;
+            $start = $source?->isOpenTo($request->user(), $request->query('key')) ? BlueprintInput::start($source->latestVersion, Catalog::choices($source->latestVersion, $request->user()), $request->user()) : null;
         }
 
         return $this->builder($request, null, $start ?? BlueprintInput::start(null, null, $request->user()));
@@ -143,7 +143,7 @@ class BlueprintsController extends Controller
     public function show(Request $request, Blueprint $blueprint): Response
     {
         $user = $request->user();
-        abort_unless($blueprint->isVisibleTo($user), 404);
+        abort_unless($blueprint->isOpenTo($user, $request->query('key')), 404);
 
         $blueprint->load(Library::BLUEPRINT_WITH);
         $version = $request->filled('version')
@@ -157,6 +157,8 @@ class BlueprintsController extends Controller
             'versions' => $blueprint->versions()->get(['id', 'version', 'notes', 'created_at']),
             'forked_from' => $this->forkedFrom($blueprint, $user),
             'share' => Share::for($blueprint),
+            // An unlisted blueprint opened by its link keeps the key for Copy and edit
+            'link_key' => $blueprint->isListedFor($user) ? null : $request->query('key'),
         ]);
     }
 
@@ -192,7 +194,7 @@ class BlueprintsController extends Controller
     public function fork(Request $request, Blueprint $blueprint): RedirectResponse
     {
         $user = $request->user();
-        abort_unless($blueprint->isVisibleTo($user), 404);
+        abort_unless($blueprint->isOpenTo($user, $request->input('key')), 404);
 
         $source = $blueprint->latestVersion;
         // The language and workflow being browsed become the copy's own
@@ -286,7 +288,7 @@ class BlueprintsController extends Controller
 
         $source = BlueprintVersion::with('blueprint.owner')->find($blueprint->forked_from_id);
 
-        return $source?->blueprint->isVisibleTo($user) ? [
+        return $source?->blueprint->isListedFor($user) ? [
             'id' => $source->blueprint_id,
             'handle' => $source->blueprint->handle,
             'version' => $source->version,

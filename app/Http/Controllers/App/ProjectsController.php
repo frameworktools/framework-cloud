@@ -249,6 +249,17 @@ class ProjectsController extends Controller
         ];
     }
 
+    /**
+     * Whether a form may name this blueprint by id: one listed for the user,
+     * or one their projects already came from. Ids are sequential, so
+     * another account's unlisted blueprint needs its link.
+     */
+    private static function blueprintOpenTo(User $user, ?Blueprint $blueprint): bool
+    {
+        return $blueprint && ($blueprint->isListedFor($user)
+            || Project::where('user_id', $user->id)->whereIn('blueprint_version_id', $blueprint->versions()->select('id'))->exists());
+    }
+
     /** The New project page's steps: a blueprint to start from, the project's choices, and a review. */
     public const STAGES = ['start', 'project', 'review'];
 
@@ -323,7 +334,7 @@ class ProjectsController extends Controller
 
         $blueprint = Blueprint::with('owner')->find($validated['blueprint_id']);
 
-        if (! $blueprint?->isVisibleTo($request->user()) || ! $blueprint->latestVersion) {
+        if (! self::blueprintOpenTo($request->user(), $blueprint) || ! $blueprint->latestVersion) {
             return back()->withErrors(['blueprint_id' => 'Choose a blueprint.']);
         }
 
@@ -480,7 +491,7 @@ class ProjectsController extends Controller
         }
 
         $blueprint = Blueprint::with('owner')->find($validated['blueprint_id']);
-        if (! $blueprint?->isVisibleTo($request->user()) || ! $blueprint->latestVersion) {
+        if (! self::blueprintOpenTo($request->user(), $blueprint) || ! $blueprint->latestVersion) {
             return back()->withErrors(['blueprint_id' => 'Choose a blueprint.']);
         }
 
@@ -545,7 +556,7 @@ class ProjectsController extends Controller
             ...self::settingRules(),
         ]);
         $blueprint = Blueprint::with('owner', 'latestVersion.facetVersions.facet')->find($validated['blueprint_id']);
-        abort_unless($blueprint?->isVisibleTo($request->user()) && $blueprint->latestVersion, 404);
+        abort_unless(self::blueprintOpenTo($request->user(), $blueprint) && $blueprint->latestVersion, 404);
 
         try {
             $resolved = (new Resolver($request->user()))->resolve(self::choicesFrom(['name' => filled($validated['name'] ?? null) ? $validated['name'] : 'project'] + $validated, $blueprint));

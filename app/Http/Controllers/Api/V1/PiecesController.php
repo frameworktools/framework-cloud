@@ -24,7 +24,7 @@ use Illuminate\Validation\ValidationException;
 /**
  * The pieces a project is made from, for fw, the R and Python packages, and
  * agents: project structures, tools, package sets, skill sets, and skills.
- * Each list holds Framework's pieces, the user's own, and shared ones.
+ * Each list holds Framework's pieces, the user's own, and public ones.
  */
 class PiecesController extends Controller
 {
@@ -34,7 +34,7 @@ class PiecesController extends Controller
         $user = $this->user($request);
         $language = $request->query('language');
 
-        $pieces = Facet::visibleTo($user)->where('kind', $kind)->with('owner', 'latestVersion')
+        $pieces = Facet::listedFor($user)->where('kind', $kind)->with('owner', 'latestVersion')
             ->orderByRaw('user_id is not null')->orderBy('position')->orderBy('name')->get()
             ->filter(fn (Facet $f) => ! $language || ! $f->language || in_array($language, $f->language, true))
             ->map(fn (Facet $f) => $this->piece($f, is_string($language) ? $language : null))
@@ -61,7 +61,7 @@ class PiecesController extends Controller
         $user = $this->user($request);
         $language = $request->query('language');
 
-        return response()->json(['skills' => Skill::visibleTo($user)->with('owner', 'latestVersion')
+        return response()->json(['skills' => Skill::listedFor($user)->with('owner', 'latestVersion')
             ->orderByRaw('user_id is not null')->orderBy('position')->orderBy('name')->get()
             // ?language= keeps skills for that language and skills for any language
             ->filter(fn (Skill $s) => ! is_string($language) || $language === '' || $s->fits($language))
@@ -305,6 +305,8 @@ class PiecesController extends Controller
             'version' => $facet->latestVersion?->version,
             'system' => $facet->isSystem(),
             'visibility' => $facet->visibility,
+            // The page anyone can open; absent while private
+            'public_url' => $facet->publicUrl(),
         ], fn ($v) => $v !== null);
     }
 

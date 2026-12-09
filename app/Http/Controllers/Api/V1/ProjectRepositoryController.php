@@ -143,9 +143,15 @@ class ProjectRepositoryController extends Controller
             throw ValidationException::withMessages(['repository' => 'You cannot push to that repository through the Framework app.']);
         }
 
-        $taken = Project::where('github_repo_id', $repo['id'])->where('id', '!=', $project->id)->first();
+        // Projects in the Trash keep their repository, so they can be restored.
+        // Only the account's own project is named.
+        $taken = Project::withTrashed()->where('github_repo_id', $repo['id'])->where('id', '!=', $project->id)->first();
         if ($taken) {
-            throw ValidationException::withMessages(['repository' => "Another project ({$taken->slug}) is linked to that repository."]);
+            throw ValidationException::withMessages(['repository' => match (true) {
+                $taken->user_id !== $project->user_id => 'Another project is linked to that repository.',
+                $taken->trashed() => "A project in the Trash ({$taken->slug}) is linked to that repository.",
+                default => "Another project ({$taken->slug}) is linked to that repository.",
+            }]);
         }
 
         $project->update([
