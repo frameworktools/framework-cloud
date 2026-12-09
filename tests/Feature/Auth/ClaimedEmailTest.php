@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Support\EmailClaims;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
 use Laravel\Socialite\Facades\Socialite;
@@ -68,6 +69,43 @@ class ClaimedEmailTest extends TestCase
         $this->assertSame('unused@example.org', $unused->fresh()->email);
         $this->assertNull($unused->fresh()->pending_email);
         $this->assertSame('verified@example.org', $verified->fresh()->email);
+    }
+
+    public function test_an_address_another_request_released_signs_in_to_nobody(): void
+    {
+        $user = User::factory()->unverified()->create(['email' => 'raced@example.org']);
+        // Another request releases the address just after this one reads the account
+        $raced = false;
+        User::retrieved(function (User $retrieved) use ($user, &$raced) {
+            if (! $raced && $retrieved->is($user)) {
+                $raced = true;
+                EmailClaims::release(DB::table('users')->where('id', $user->id));
+            }
+        });
+
+        $this->assertNull(EmailClaims::signInUser('raced@example.org'));
+        $this->assertTrue($raced);
+        $this->assertSame('raced@example.org', $user->fresh()->pending_email);
+    }
+
+    public function test_releasing_leaves_an_address_verified_meanwhile(): void
+    {
+        $user = User::factory()->unverified()->create(['email' => 'verified-meanwhile@example.org']);
+        $token = LoginToken::issue($user);
+        // The holder confirms the address just after the release reads it
+        $raced = false;
+        DB::listen(function ($query) use ($user, &$raced) {
+            if (! $raced && str_starts_with(strtolower($query->sql), 'select') && str_contains($query->sql, 'email_verified_at')) {
+                $raced = true;
+                DB::table('users')->where('id', $user->id)->update(['email_verified_at' => now()]);
+            }
+        });
+
+        $this->assertSame(0, EmailClaims::release(DB::table('users')->where('id', $user->id)));
+        $this->assertTrue($raced);
+        $this->assertSame('verified-meanwhile@example.org', $user->fresh()->email);
+        $this->assertNull($user->fresh()->pending_email);
+        $this->assertNotNull(LoginToken::consume($token));
     }
 
     public function test_an_unused_unverified_account_still_signs_in_by_link(): void

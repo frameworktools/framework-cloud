@@ -37,11 +37,13 @@ final class EmailClaims
             return $user;
         }
 
-        if (self::release(DB::table('users')->where('id', $user->id)) === 0) {
-            return $user;
+        if (self::release(DB::table('users')->where('id', $user->id)) > 0) {
+            return null;
         }
 
-        return null;
+        // Nothing moved: the account is unused, or another request released
+        // or verified it meanwhile. Only an account still holding the address counts.
+        return User::whereKey($user->id)->where('email', $user->email)->first();
     }
 
     /** Move each claimed address in $users to pending_email. Returns how many moved. */
@@ -50,17 +52,22 @@ final class EmailClaims
         $released = 0;
 
         foreach (self::claimed($users)->get(['users.id', 'users.email']) as $row) {
-            DB::transaction(function () use ($row) {
-                DB::table('users')->where('id', $row->id)->update([
+            $released += DB::transaction(function () use ($row) {
+                // Only while the account still holds the address unverified:
+                // another request may have released or verified it meanwhile
+                $moved = DB::table('users')->where('id', $row->id)->where('email', $row->email)->whereNull('email_verified_at')->update([
                     'pending_email' => DB::raw('coalesce(pending_email, email)'),
                     'email' => 'unconfirmed-'.$row->id.'-'.Str::lower(Str::random(12)).'@'.self::PLACEHOLDER_DOMAIN,
                     'updated_at' => now(),
                 ]);
-                // Links already mailed to the address would sign in here
-                DB::table('login_tokens')->where('user_id', $row->id)->whereNull('used_at')->delete();
-                DB::table('password_reset_tokens')->where('email', $row->email)->delete();
+                if ($moved) {
+                    // Links already mailed to the address would sign in here
+                    DB::table('login_tokens')->where('user_id', $row->id)->whereNull('used_at')->delete();
+                    DB::table('password_reset_tokens')->where('email', $row->email)->delete();
+                }
+
+                return $moved;
             });
-            $released++;
         }
 
         return $released;
