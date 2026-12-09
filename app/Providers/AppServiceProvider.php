@@ -3,15 +3,18 @@
 namespace App\Providers;
 
 use App\Http\Controllers\OAuth\ApproveMcpAuthorizationController;
+use App\Http\Controllers\OAuth\McpAuthorizationController;
 use App\Models\McpApprovedApp;
 use App\Support\ContentHost;
 use App\Support\Credentials;
 use App\Support\OAuthKeys;
 use App\Support\TrustedProxies;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Contracts\Auth\StatefulGuard;
 use Illuminate\Foundation\Events\DiagnosingHealth;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Log;
@@ -41,6 +44,10 @@ class AppServiceProvider extends ServiceProvider
         // time OAuth needs them
         $this->app->beforeResolving(AuthorizationServer::class, fn () => OAuthKeys::ensure());
         $this->app->beforeResolving(ResourceServer::class, fn () => OAuthKeys::ensure());
+
+        // Passport gives its own authorization controller the web guard; ours extends it
+        $this->app->when(McpAuthorizationController::class)->needs(StatefulGuard::class)
+            ->give(fn () => Auth::guard(config('passport.guard', null)));
     }
 
     /**
@@ -95,10 +102,12 @@ class AppServiceProvider extends ServiceProvider
         // Keys from PASSPORT_PRIVATE_KEY and PASSPORT_PUBLIC_KEY (Forge), or
         // storage/oauth-*.key files (OAuthKeys makes them when missing).
         Passport::authorizationView(function (array $parameters) {
-            $redirectHost = parse_url((string) $parameters['request']->query('redirect_uri'), PHP_URL_HOST) ?: null;
+            $redirectHost = McpApprovedApp::redirectHost((string) $parameters['request']->query('redirect_uri'), $parameters['client']);
 
-            // A web app the person approved before connects again with the same access, without asking
-            $approved = McpApprovedApp::for($parameters['user']->id, $parameters['client']->name, $redirectHost);
+            // A web app the person approved before connects again with the same access, without asking,
+            // unless the app asks for the consent screen
+            $prompt = explode(' ', (string) $parameters['request']->query('prompt'));
+            $approved = in_array('consent', $prompt, true) ? null : McpApprovedApp::for($parameters['user']->id, $parameters['client']->name, $redirectHost);
             if ($approved !== null) {
                 $request = $parameters['request'];
                 $request->merge(['auth_token' => $parameters['authToken'], 'access' => $approved->access]);
@@ -113,7 +122,7 @@ class AppServiceProvider extends ServiceProvider
                 'csrfToken' => csrf_token(),
                 'defaultAccess' => $parameters['user']->agent_access ?? 'full',
                 'redirectHost' => $redirectHost,
-                'redirectIsLocal' => in_array($redirectHost, ['localhost', '127.0.0.1', '[::1]'], true),
+                'redirectIsLocal' => McpApprovedApp::isLoopback($redirectHost),
             ]);
         });
 

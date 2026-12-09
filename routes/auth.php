@@ -5,6 +5,7 @@ use App\Http\Controllers\Auth\MagicLinkController;
 use App\Http\Controllers\Auth\PasswordController;
 use App\Http\Controllers\Auth\QuickLoginController;
 use App\Http\Controllers\Auth\VerifyEmailController;
+use App\Http\Controllers\Settings\AccountController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
@@ -82,8 +83,15 @@ Route::middleware('auth')->group(function () {
         ->middleware(['signed', 'throttle:6,1'])
         ->name('verification.verify');
 
+    // Unverified accounts confirm a pending email too: one whose address
+    // was released (App\Support\EmailClaims) gets it back this way
+    Route::get('account/email/confirm', [AccountController::class, 'confirmEmail'])->middleware(['signed', 'throttle:6,1'])->name('account.email.confirm');
+
     Route::post('verify-email/send', function (Request $request) {
-        $request->user()->sendEmailVerificationNotification();
+        $user = $request->user();
+        $user->pending_email !== null
+            ? AccountController::sendConfirmation($user)
+            : $user->sendEmailVerificationNotification();
 
         return back()->with('status', 'verification-link-sent');
     })->middleware('throttle:6,1')->name('verification.send');

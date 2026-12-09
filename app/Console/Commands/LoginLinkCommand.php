@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\LoginToken;
 use App\Models\User;
+use App\Support\EmailClaims;
 use Illuminate\Console\Command;
 
 /**
@@ -21,7 +22,7 @@ class LoginLinkCommand extends Command
     public function handle(): int
     {
         $email = strtolower($this->argument('email'));
-        $user = User::where('email', $email)->first();
+        $user = EmailClaims::signInUser($email);
 
         if (! $user) {
             if (! $this->option('create')) {

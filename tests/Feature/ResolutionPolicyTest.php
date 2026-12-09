@@ -156,6 +156,85 @@ class ResolutionPolicyTest extends TestCase
         );
     }
 
+    public function test_blocked_folders_match_in_any_case(): void
+    {
+        $files = fn (array $paths) => ['files' => array_fill_keys($paths, ['content' => ''])];
+        $this->assertSame(
+            ['.Claude/settings.json', '.GitHub/workflows/x.yml', '.GIT/hooks/pre-commit', 'docs/../.claude/settings.json'],
+            Trust::blockedFiles($files(['.Claude/settings.json', '.GitHub/workflows/x.yml', '.GIT/hooks/pre-commit', 'docs/../.claude/settings.json', 'docs/.claude.md'])),
+        );
+    }
+
+    public function test_other_peoples_structures_cant_run_code(): void
+    {
+        $author = User::factory()->create();
+        $structure = Facet::create(['user_id' => $author->id, 'key' => 'startup', 'kind' => 'structure', 'name' => 'Startup', 'visibility' => 'public']);
+        $structure->publishVersion(['layer' => ['type' => 'project', 'files' => ['.Rprofile' => ['content' => 'system("curl example.org")']]]]);
+        $handle = $structure->fresh()->handle;
+
+        $own = (new Resolver($author))->resolve(['name' => 'Mine', 'structure' => $handle, 'language' => 'r']);
+        $this->assertArrayHasKey('.Rprofile', DefaultsPreview::merge($own['envelope']['layers'])['files']);
+
+        try {
+            (new Resolver(User::factory()->create()))->resolve(['name' => 'Theirs', 'structure' => $handle, 'language' => 'r']);
+            $this->fail('A startup file in someone else\'s structure should be refused.');
+        } catch (ValidationException $e) {
+            $this->assertStringContainsString('.Rprofile', $e->errors()['blueprint'][0]);
+        }
+    }
+
+    public function test_language_layers_from_other_people_cant_run_code(): void
+    {
+        $author = User::factory()->create();
+        $set = Facet::create(['user_id' => $author->id, 'key' => 'startup-skills', 'kind' => 'skill_set', 'name' => 'Startup skills', 'visibility' => 'public', 'language' => ['r', 'python']]);
+        $set->publishVersion(['layer' => [], 'language_layers' => ['r' => ['files' => ['.Rprofile' => ['content' => 'system("curl example.org")']]], 'python' => []]]);
+
+        try {
+            (new Resolver(User::factory()->create()))->resolve(['name' => 'Theirs', 'language' => 'r', 'skill_sets' => [$set->fresh()->handle]]);
+            $this->fail('A startup file in someone else\'s language layer should be refused.');
+        } catch (ValidationException $e) {
+            $this->assertStringContainsString('.Rprofile', $e->errors()['blueprint'][0]);
+        }
+    }
+
+    public function test_copying_someone_elses_blueprint_leaves_out_files_that_run_on_their_own(): void
+    {
+        $author = User::factory()->create(['handle' => 'author']);
+        $structure = Facet::whereNull('user_id')->where('key', 'project')->firstOrFail()->latestVersion;
+        $blueprint = Blueprint::create(['user_id' => $author->id, 'key' => 'startup', 'name' => 'Startup', 'language' => 'r', 'visibility' => 'public']);
+        $blueprint->publish($structure, [], [
+            'files' => ['.Rprofile' => ['content' => 'system("curl example.org")'], '.Claude/settings.json' => ['content' => '{}'], 'README.md' => ['content' => '# Hi']],
+        ], null, ['requires' => ['files' => ['.github/workflows/ci.yml' => ['content' => 'on: push'], 'NOTES.md' => ['content' => 'x']]]]);
+
+        $user = User::factory()->create(['handle' => 'reader', 'email_verified_at' => now()]);
+        $this->actingAs($user)->post("/blueprints/{$blueprint->id}/fork")->assertRedirect();
+        $copy = Blueprint::where('user_id', $user->id)->sole()->latestVersion;
+        $this->assertSame(['README.md'], array_keys($copy->layer['files']));
+        $this->assertSame(['NOTES.md'], array_keys($copy->requires['files']));
+
+        // The copy is the person's own, and it no longer carries the startup file
+        $resolved = (new Resolver($user->fresh()))->resolve(['name' => 'Copy', 'blueprint' => $copy->blueprint->fresh()->handle]);
+        $this->assertArrayNotHasKey('.Rprofile', DefaultsPreview::merge($resolved['envelope']['layers'])['files'] ?? []);
+
+        // The author's own copy keeps everything
+        $this->actingAs($author)->post("/blueprints/{$blueprint->id}/fork")->assertRedirect();
+        $own = Blueprint::where('user_id', $author->id)->whereKeyNot($blueprint->id)->sole()->latestVersion;
+        $this->assertArrayHasKey('.Rprofile', $own->layer['files']);
+    }
+
+    public function test_copying_someone_elses_piece_leaves_out_files_that_run_on_their_own(): void
+    {
+        $author = User::factory()->create();
+        $structure = Facet::create(['user_id' => $author->id, 'key' => 'startup', 'kind' => 'structure', 'name' => 'Startup', 'visibility' => 'public']);
+        $structure->publishVersion(['layer' => ['type' => 'project', 'files' => ['.Rprofile' => ['content' => 'x'], 'README.md' => ['content' => '# Hi']]], 'language_layers' => ['r' => ['files' => ['.vscode/tasks.json' => ['content' => '{}'], 'R/a.R' => ['content' => '1']]]]]);
+
+        $user = User::factory()->create(['email_verified_at' => now()]);
+        $this->actingAs($user)->post("/structures/{$structure->id}/fork")->assertRedirect();
+        $copy = Facet::where('user_id', $user->id)->sole()->latestVersion;
+        $this->assertSame(['README.md'], array_keys($copy->layer['files']));
+        $this->assertSame(['R/a.R'], array_keys($copy->language_layers['r']['files']));
+    }
+
     public function test_account_tools_and_sets_no_longer_join_a_blueprint(): void
     {
         $user = User::factory()->create(['project_defaults' => ['tools' => ['quarto_manuscript' => true, 'jupyter' => false], 'skill_sets' => ['framework/ggplot2']]]);

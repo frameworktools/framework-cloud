@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Models\LoginToken;
 use App\Models\User;
+use App\Support\EmailClaims;
 use App\Support\StaySignedIn;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\RedirectResponse;
@@ -33,8 +34,14 @@ class PasswordController extends Controller
         ]);
 
         // Accounts without a password never match: the hasher rejects an
-        // empty hash
-        if (! Auth::attempt($credentials, remember: StaySignedIn::wanted($request))) {
+        // empty hash. An account whose address was released still signs in
+        // with that address until its holder confirms it again.
+        $remember = StaySignedIn::wanted($request);
+        if (! Auth::attempt($credentials, $remember) && ! Auth::attempt([
+            'pending_email' => $credentials['email'],
+            'password' => $credentials['password'],
+            fn ($query) => $query->where('email', 'like', '%@'.EmailClaims::PLACEHOLDER_DOMAIN),
+        ], $remember)) {
             throw ValidationException::withMessages([
                 'password' => 'That email and password don\'t match an account.',
             ]);
@@ -93,7 +100,11 @@ class PasswordController extends Controller
             throw ValidationException::withMessages(['email' => 'This server can’t send email yet. Ask its administrator to set a new password for you.']);
         }
 
-        Password::sendResetLink($request->only('email'));
+        // Only to an address that may sign in: a reset would otherwise hand
+        // its owner an account someone else holds
+        if (EmailClaims::signInUser($request->input('email'))) {
+            Password::sendResetLink($request->only('email'));
+        }
 
         return back()->with('status', 'reset-link-sent');
     }
@@ -119,9 +130,11 @@ class PasswordController extends Controller
         $status = Password::reset(
             $request->only('email', 'password', 'password_confirmation', 'token'),
             function (User $user, string $password) {
+                // The link came to this address, so it is confirmed
                 $user->forceFill([
                     'password' => $password,
                     'remember_token' => Str::random(60),
+                    'email_verified_at' => $user->email_verified_at ?? now(),
                 ])->save();
 
                 event(new PasswordReset($user));

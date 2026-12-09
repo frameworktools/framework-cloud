@@ -555,8 +555,8 @@ class Resolver
     }
 
     /**
-     * Refuse files that run on their own when they come from a blueprint or
-     * piece someone else owns. Framework's own content is trusted.
+     * Refuse files that run on their own when they come from a blueprint,
+     * structure, or piece someone else owns. Framework's own content is trusted.
      */
     private function checkTrust(array $requires): void
     {
@@ -566,9 +566,10 @@ class Resolver
         if ($this->blueprint && $theirs($this->blueprint->blueprint->user_id)) {
             $blocked = [...Trust::blockedFiles($this->settings), ...Trust::blockedFiles($requires)];
         }
-        foreach ($this->pieces as $piece) {
+        // The structure is a piece too, and a piece's files for this language join its own
+        foreach ([$this->structure, ...$this->pieces->values()] as $piece) {
             if ($theirs($piece->facet->user_id)) {
-                array_push($blocked, ...Trust::blockedFiles($piece->layer ?? []));
+                array_push($blocked, ...Trust::blockedFiles($piece->layer ?? []), ...Trust::blockedFiles($piece->language_layers[$this->language] ?? []));
             }
         }
 

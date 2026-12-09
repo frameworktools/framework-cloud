@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Document;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -80,8 +81,9 @@ class ProfilePageTest extends TestCase
         $this->get('/@my-handle')->assertOk();
     }
 
-    public function test_changing_email_unverifies_it(): void
+    public function test_changing_email_waits_for_the_new_address_to_confirm(): void
     {
+        Mail::fake();
         $user = $this->user();
 
         $this->actingAs($user)->patch('/account/account', [
@@ -91,7 +93,10 @@ class ProfilePageTest extends TestCase
             'profile_public' => false,
         ])->assertRedirect();
 
-        $this->assertNull($user->fresh()->email_verified_at);
+        // EmailChangeTest covers the confirmation link
+        $this->assertNotNull($user->fresh()->email_verified_at);
+        $this->assertSame('new@example.com', $user->fresh()->pending_email);
+        $this->assertNotSame('new@example.com', $user->fresh()->email);
     }
 
     public function test_reserved_and_taken_handles_are_rejected(): void

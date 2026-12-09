@@ -16,6 +16,7 @@ use App\Support\Resolver;
 use App\Support\SkillTags;
 use App\Support\StructureLayout;
 use App\Support\StructurePreview;
+use App\Support\Trust;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -174,7 +175,15 @@ class FacetsController extends Controller
             'visibility' => 'private',
             'forked_from_id' => $source->id,
         ]);
-        $copy->publishVersion(['layer' => $source->layer, 'language_layers' => $source->language_layers, 'notes' => "Copied from {$facet->handle} v{$source->version}"]);
+        $layer = $source->layer;
+        $languageLayers = $source->language_layers;
+        // A copy becomes the person's own content, so it leaves out the files
+        // that someone else's content can't write
+        if ($facet->user_id !== null && $facet->user_id !== $user->id) {
+            $layer = Trust::withoutBlockedFiles((array) $layer);
+            $languageLayers = $languageLayers === null ? null : array_map(fn ($extra) => Trust::withoutBlockedFiles((array) $extra), $languageLayers);
+        }
+        $copy->publishVersion(['layer' => $layer, 'language_layers' => $languageLayers, 'notes' => "Copied from {$facet->handle} v{$source->version}"]);
 
         return to_route(self::PATHS[$kind].'.edit', ['facet' => $copy, 'copy' => 1, 'language' => $request->input('language')])->with('status', 'facet-forked');
     }

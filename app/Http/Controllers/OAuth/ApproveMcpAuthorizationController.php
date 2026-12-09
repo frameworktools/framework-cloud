@@ -45,7 +45,8 @@ class ApproveMcpAuthorizationController
         }
 
         DB::transaction(function () use ($user, $client, $validated, $authRequest): void {
-            $redirectHost = parse_url((string) $authRequest->getRedirectUri(), PHP_URL_HOST) ?: null;
+            // Without a redirect in the request, the code goes to the client's only registered one
+            $redirectHost = McpApprovedApp::redirectHost($authRequest->getRedirectUri(), $client);
             $web = McpApprovedApp::rememberable($redirectHost);
 
             // A web app approved once connects again without the consent screen

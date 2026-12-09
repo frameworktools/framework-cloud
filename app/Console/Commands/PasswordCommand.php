@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\User;
+use App\Support\EmailClaims;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rules\Password;
@@ -22,7 +23,7 @@ class PasswordCommand extends Command
     public function handle(): int
     {
         $email = strtolower($this->argument('email'));
-        $user = User::where('email', $email)->first();
+        $user = EmailClaims::signInUser($email);
 
         if (! $user && ! $this->option('create')) {
             $this->error("No account for {$email}. Pass --create to make one.");
@@ -45,11 +46,12 @@ class PasswordCommand extends Command
 
         if (! $user) {
             $user = User::create(['name' => ucfirst(strtok($email, '@')), 'email' => $email, 'password' => null]);
-            $user->forceFill(['email_verified_at' => now()]);
             $this->info("Created account {$email}.");
         }
 
-        $user->forceFill(['password' => $password])->save();
+        // The administrator vouches for the address, as for a new account.
+        // Unverified, the account would count as a claim on it.
+        $user->forceFill(['password' => $password, 'email_verified_at' => $user->email_verified_at ?? now()])->save();
 
         if (! config('framework.passwords')) {
             $this->warn('Password sign-in is off on this server. Set FW_PASSWORDS=true to use it.');

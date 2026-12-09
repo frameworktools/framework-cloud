@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Mail\MagicLinkMail;
 use App\Models\LoginToken;
 use App\Models\User;
+use App\Support\EmailClaims;
 use App\Support\StaySignedIn;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\RedirectResponse;
@@ -72,7 +73,7 @@ class MagicLinkController extends Controller
         // For "Use your password instead" on the next page
         $request->session()->put(LoginToken::EMAIL_SESSION_KEY, $validated['email']);
 
-        $user = User::where('email', $validated['email'])->first();
+        $user = EmailClaims::signInUser($validated['email']);
         $isNew = false;
 
         if (! $user && isset($validated['name'])) {
