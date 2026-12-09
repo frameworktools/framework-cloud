@@ -7,9 +7,12 @@ use App\Models\Facet;
 use App\Models\Skill;
 use App\Models\User;
 use App\Support\Catalog;
+use App\Support\Resolver;
 use Database\Seeders\BlueprintSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia as Assert;
+use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 /**
@@ -141,6 +144,53 @@ class UnlistedLibraryAccessTest extends TestCase
         // The owner keeps using them
         $this->actingAs($this->owner)->get("/skills/{$skill->id}")->assertOk();
         $this->actingAs($this->owner)->get("/structures/{$structure->id}/edit")->assertOk();
+    }
+
+    public function test_a_bare_key_names_only_your_own_or_public_items_of_owners_without_handles(): void
+    {
+        // An owner without a handle: their items' handles are bare keys
+        $owner = User::factory()->create(['email_verified_at' => now(), 'handle' => null]);
+        $skill = Skill::create(['user_id' => $owner->id, 'key' => 'secret-steps', 'name' => 'Secret steps', 'description' => 'Hidden.', 'visibility' => 'unlisted']);
+        $skill->publishVersion(['content' => "---\nname: secret-steps\ndescription: Hidden.\n---\n\nSecret steps.\n", 'files' => []]);
+        $blueprint = Blueprint::create(['user_id' => $owner->id, 'key' => 'secret-plan', 'name' => 'Secret plan', 'visibility' => 'unlisted']);
+        $blueprint->publish(Facet::whereNull('user_id')->where('key', 'project')->firstOrFail()->latestVersion, []);
+        $set = Facet::create(['user_id' => $owner->id, 'kind' => 'package_set', 'key' => 'secret-set', 'name' => 'Secret set', 'visibility' => 'unlisted']);
+        $set->publishVersion(['layer' => ['packages' => ['default_packages' => ['brms' => ['source' => 'cran']]]]]);
+        $this->assertSame('secret-steps', $skill->fresh()->handle);
+
+        Sanctum::actingAs($this->viewer, ['*']);
+        $this->getJson('/api/v1/skills/secret-steps')->assertNotFound();
+        $this->getJson('/api/v1/blueprints/secret-plan')->assertNotFound();
+        foreach ([['blueprint' => 'secret-plan'], ['skills' => ['secret-steps']], ['package_sets' => ['secret-set']]] as $choices) {
+            try {
+                (new Resolver($this->viewer))->resolve(['name' => 'Mine', 'language' => 'r'] + $choices);
+                $this->fail('A bare key named someone else\'s unlisted item: '.json_encode($choices));
+            } catch (ValidationException) {
+            }
+        }
+
+        // Their own items still open by bare key, and a public one opens for anyone
+        Sanctum::actingAs($owner, ['*']);
+        $this->getJson('/api/v1/skills/secret-steps')->assertOk()->assertJsonPath('key', 'secret-steps');
+        $this->assertNotNull((new Resolver($owner))->resolve(['name' => 'Mine', 'language' => 'r', 'blueprint' => 'secret-plan'])['blueprint']);
+        $skill->update(['visibility' => 'public']);
+        Sanctum::actingAs($this->viewer, ['*']);
+        $this->getJson('/api/v1/skills/secret-steps')->assertOk();
+    }
+
+    public function test_a_skills_snapshot_leaves_out_an_unlisted_parent(): void
+    {
+        $parent = $this->skill();
+        $copy = Skill::create(['user_id' => $this->viewer->id, 'key' => 'my-copy', 'name' => 'My copy', 'visibility' => 'public', 'forked_from_id' => $parent->latestVersion->id]);
+        $copy->publishVersion(['content' => "---\nname: my-copy\ndescription: Mine.\n---\n\nSteps.\n", 'files' => []]);
+
+        // The copy's owner had the parent's link, so keeps its id
+        Sanctum::actingAs($this->viewer, ['*']);
+        $this->getJson('/api/v1/skills/sync/'.$copy->sync_id)->assertOk()->assertJsonPath('parent.skill_id', $parent->sync_id);
+
+        // Anyone else reading the public copy doesn't learn it
+        Sanctum::actingAs(User::factory()->create(['email_verified_at' => now()]), ['*']);
+        $this->getJson('/api/v1/skills/sync/'.$copy->sync_id)->assertOk()->assertJsonPath('parent', null);
     }
 
     public function test_public_items_still_open_by_id(): void

@@ -187,7 +187,7 @@ class DefaultsConversion
     private static function baseBlueprint(User $user, string $handle, string $language): BlueprintVersion
     {
         $blueprint = Blueprint::visibleTo($user)->with('latestVersion.blueprint', 'latestVersion.base.facet', 'latestVersion.facetVersions.facet')->get()
-            ->first(fn (Blueprint $b) => $b->handle === $handle || ($b->isSystem() && "framework/{$b->key}" === $handle));
+            ->first(fn (Blueprint $b) => $b->isNamedBy($handle, $user) || ($b->isSystem() && "framework/{$b->key}" === $handle));
         if (! $blueprint || ! ProjectDefaults::fits($blueprint, $language)) {
             $blueprint = Blueprint::whereNull('user_id')->where('key', ProjectDefaults::BLUEPRINT)->with('latestVersion.blueprint', 'latestVersion.base.facet', 'latestVersion.facetVersions.facet')->firstOrFail();
         }

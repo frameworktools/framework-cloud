@@ -179,7 +179,10 @@ class SkillSyncController extends Controller
         $files = SkillBundle::files($version, $variant);
         $source = $skill->forked_from_id ? SkillVersion::find($skill->forked_from_id) : null;
         $parent = $source?->skill()->withTrashed()->first();
-        $visible = $parent && ! $parent->trashed() && $parent->isVisibleTo(auth()->user() instanceof User ? auth()->user() : null);
+        // An unlisted parent's id goes only to the copy's owner, who had its link
+        $viewer = auth()->user() instanceof User ? auth()->user() : null;
+        $visible = $parent && ! $parent->trashed()
+            && ($parent->isListedFor($viewer) || ($viewer && $skill->user_id === $viewer->id && $parent->isVisibleTo($viewer)));
 
         return ['schema' => 1, 'skill_id' => $skill->sync_id, 'version' => $version->version,
             'variant' => $variant, 'hash' => SkillBundle::hash($files), 'known_hashes' => $skill->knownHashes($variant),

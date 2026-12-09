@@ -146,7 +146,7 @@ class SkillsController extends Controller
         $user = $this->user($request);
         $handle = ltrim($handle, '/');
         $matches = Skill::visibleTo($user)->with('owner')->where('key', basename($handle))->get()
-            ->filter(fn (Skill $s) => $s->handle === $handle || ($s->user_id === $user->id && $s->key === $handle));
+            ->filter(fn (Skill $s) => $s->isNamedBy($handle, $user) || ($s->user_id === $user->id && $s->key === $handle));
 
         return $matches->sortByDesc(fn (Skill $s) => $s->user_id === $user->id)->first() ?? abort(404, 'No skill has that key.');
     }

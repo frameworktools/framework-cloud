@@ -118,6 +118,22 @@ trait Shareable
         return $this->isSystem() ? (bool) $user->is_admin : $this->user_id === $user->id;
     }
 
+    /**
+     * Whether a handle names it for the user. A row whose owner has no
+     * handle has its bare key as its handle, which every such owner's row
+     * of that key shares, so a bare key names another person's row only
+     * when it is public: never their unlisted or private rows.
+     */
+    public function isNamedBy(string $handle, ?User $user): bool
+    {
+        if ($handle !== $this->handle) {
+            return false;
+        }
+
+        return str_starts_with($handle, '@') || $this->isSystem() || $this->visibility === 'public'
+            || ($user && $this->user_id === $user->id);
+    }
+
     /** The citable name, such as "framework/restricted-data" or "@erik/irb-data". */
     public function getHandleAttribute(): string
     {

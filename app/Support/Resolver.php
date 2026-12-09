@@ -370,7 +370,7 @@ class Resolver
         }
 
         foreach ($choices['skills'] ?? [] as $handle) {
-            $skill = Skill::visibleTo($this->user)->with('owner', 'latestVersion')->get()->firstWhere('handle', $handle)
+            $skill = Skill::visibleTo($this->user)->with('owner', 'latestVersion')->get()->sortBy(fn (Skill $s) => $this->rank($s))->first(fn (Skill $s) => $s->isNamedBy($handle, $this->user))
                 ?? throw ValidationException::withMessages(['skills' => "There is no skill {$handle}."]);
             // A skill for another language is left out, as sets are
             if (! $skill->fits($this->language)) {
@@ -382,7 +382,7 @@ class Resolver
         }
 
         foreach ($choices['excluded_skills'] ?? [] as $handle) {
-            $skill = Skill::visibleTo($this->user)->with('owner')->get()->firstWhere('handle', $handle)
+            $skill = Skill::visibleTo($this->user)->with('owner')->get()->sortBy(fn (Skill $s) => $this->rank($s))->first(fn (Skill $s) => $s->isNamedBy($handle, $this->user))
                 ?? throw ValidationException::withMessages(['excluded_skills' => "There is no skill {$handle}."]);
             $layer['skills'][$skill->key] = null;
         }
@@ -694,7 +694,8 @@ class Resolver
     private function findBlueprint(string $handle): BlueprintVersion
     {
         $blueprint = Blueprint::visibleTo($this->user)->with('owner', 'latestVersion.base.facet.owner', 'latestVersion.facetVersions.facet.owner')
-            ->get()->first(fn (Blueprint $b) => $b->handle === $handle || ($b->isSystem() && $b->key === $handle));
+            ->get()->sortBy(fn (Blueprint $b) => $this->rank($b))
+            ->first(fn (Blueprint $b) => $b->isNamedBy($handle, $this->user) || ($b->isSystem() && $b->key === $handle));
 
         return $blueprint?->latestVersion ?? throw ValidationException::withMessages(['blueprint' => "There is no blueprint {$handle}."]);
     }
@@ -722,7 +723,18 @@ class Resolver
     private function lookUpPiece(string $handle, array $kinds): ?Facet
     {
         return Facet::visibleTo($this->user)->whereIn('kind', $kinds)->with('owner', 'latestVersion')->get()
-            ->first(fn (Facet $f) => $f->handle === $handle || ($f->isSystem() && $f->key === $handle));
+            ->sortBy(fn (Facet $f) => $this->rank($f))
+            ->first(fn (Facet $f) => $f->isNamedBy($handle, $this->user) || ($f->isSystem() && $f->key === $handle));
+    }
+
+    /** A bare key names the person's own row first, then Framework's, then someone else's public one. */
+    private function rank(Blueprint|Facet|Skill $row): int
+    {
+        return match (true) {
+            $row->user_id === $this->user->id => 0,
+            $row->isSystem() => 1,
+            default => 2,
+        };
     }
 
     private function noun(string $kind): string

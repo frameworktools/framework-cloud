@@ -111,7 +111,7 @@ class BlueprintDesignController extends Controller
     {
         $handle = ltrim($handle, '/');
         $matches = Blueprint::visibleTo($user)->with('owner')->where('key', basename($handle))->get()
-            ->filter(fn (Blueprint $b) => $b->handle === $handle || ($b->user_id === $user->id && $b->key === $handle));
+            ->filter(fn (Blueprint $b) => $b->isNamedBy($handle, $user) || ($b->user_id === $user->id && $b->key === $handle));
 
         return $matches->sortByDesc(fn (Blueprint $b) => $b->user_id === $user->id)->first() ?? abort(404, 'No blueprint has that key.');
     }
