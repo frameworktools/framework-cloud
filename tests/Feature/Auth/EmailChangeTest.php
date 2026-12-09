@@ -2,9 +2,9 @@
 
 namespace Tests\Feature\Auth;
 
+use App\Http\Controllers\Settings\AccountController;
 use App\Mail\EmailChangeMail;
 use App\Mail\MagicLinkMail;
-use App\Http\Controllers\Settings\AccountController;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
