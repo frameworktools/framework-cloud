@@ -23,7 +23,12 @@
         <img src="{{ $share['qr_svg'] }}" alt="QR code for {{ $share['short'] }}" class="aspect-square w-[min(22rem,70vw,50dvh)]">
         {{-- One line, as large as fits the modal: monospace characters are about 0.6em wide --}}
         <p class="max-w-full whitespace-nowrap text-center font-mono font-semibold leading-none tracking-tight" style="font-size: min(1.75rem, calc(min(40rem, 100vw - 2rem) * 0.85 / {{ round(strlen($share['short']) * 0.62, 2) }}))">{{ $share['short'] }}</p>
-        <p class="text-center text-sm text-slate-600">Scan the code, or type the address. At {{ preg_replace('#^https?://#', '', route('go')) }}, enter <span class="font-mono font-semibold text-slate-900">{{ $share['code'] }}</span>.</p>
+        {{-- Unlisted things share their full link, with no short code to enter --}}
+        @if ($share['code'])
+            <p class="text-center text-sm text-slate-600">Scan the code, or type the address. At {{ preg_replace('#^https?://#', '', route('go')) }}, enter <span class="font-mono font-semibold text-slate-900">{{ $share['code'] }}</span>.</p>
+        @else
+            <p class="text-center text-sm text-slate-600">Scan the code, or type the address.</p>
+        @endif
         <div class="flex flex-wrap justify-center gap-2 text-sm font-medium">
             <button type="button" class="rounded-md border border-slate-300 px-3 py-2 hover:bg-slate-50" data-label="Copy link"
                 onclick="navigator.clipboard.writeText('{{ $share['short_url'] }}').then(() => window.fwFlash(this, 'Copied'))">Copy link</button>

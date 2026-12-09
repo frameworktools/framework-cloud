@@ -47,6 +47,7 @@ const allLanguages = ['r', 'python', 'stata'];
 const blueprintLanguages = (b) => b?.choices?.languages?.length ? b.choices.languages : allLanguages;
 const fits = (b, language) => !!b && blueprintLanguages(b).includes(language);
 const byHandle = (handle) => props.blueprints.find((b) => b.handle === handle);
+const blueprintKey = (id) => props.blueprints.find((b) => b.id === id)?.link_key ?? null;
 // Your default blueprint for the language, the standard project, or the first that fits
 const defaultFor = (language) => [byHandle(props.defaults?.blueprints?.[language]), byHandle(props.defaults?.blueprint), byHandle('framework/project'), ...props.blueprints]
     .find((b) => fits(b, language));
@@ -307,6 +308,8 @@ const settingChoices = (data) => ({
 const adoSetting = (data) => (data.language === 'stata' ? { project_ado: data.settings.project_ado !== false } : {});
 const choicePayload = (data) => ({
     blueprint_id: data.blueprint_id,
+    // An unlisted blueprint opened by its link sends its key
+    ...(blueprintKey(data.blueprint_id) ? { blueprint_key: blueprintKey(data.blueprint_id) } : {}),
     language: data.language,
     workflow: data.workflow || undefined,
     name: data.name || undefined,

@@ -251,25 +251,38 @@ class ProjectsController extends Controller
 
     /**
      * Whether a form may name this blueprint by id: one listed for the user,
-     * or one their projects already came from. Ids are sequential, so
-     * another account's unlisted blueprint needs its link.
+     * one their projects already came from, or an unlisted one with its link
+     * key. Ids are sequential, so another account's unlisted blueprint needs
+     * its link.
      */
-    private static function blueprintOpenTo(User $user, ?Blueprint $blueprint): bool
+    private static function blueprintOpenTo(User $user, ?Blueprint $blueprint, mixed $key = null): bool
     {
-        return $blueprint && ($blueprint->isListedFor($user)
+        return $blueprint && ($blueprint->isOpenTo($user, $key)
             || Project::where('user_id', $user->id)->whereIn('blueprint_version_id', $blueprint->versions()->select('id'))->exists());
     }
 
     /** The New project page's steps: a blueprint to start from, the project's choices, and a review. */
     public const STAGES = ['start', 'project', 'review'];
 
-    public function create(Request $request): Response
+    public function create(Request $request, ?int $blueprintId = null): Response
     {
         $user = $request->user();
         $account = $user->githubAccount;
         $defaults = ProjectDefaults::for($user);
 
         $blueprints = Catalog::blueprints($user);
+        // A blueprint the catalog leaves out: an unlisted one opened by its
+        // link, or the one a project being edited came from
+        $blueprintId ??= $request->integer('blueprint') ?: null;
+        $linked = $blueprintId && ! in_array($blueprintId, array_column($blueprints, 'id'), true) ? Blueprint::with(Library::BLUEPRINT_WITH)->find($blueprintId) : null;
+        $key = is_string($request->query('key')) ? $request->query('key') : null;
+        if ($linked?->latestVersion && self::blueprintOpenTo($user, $linked, $key)) {
+            $blueprints[] = Library::blueprint($linked, $user) + [
+                'choices' => Catalog::choices($linked->latestVersion, $user),
+                // Sent back with the form, which names the blueprint by id
+                'link_key' => $linked->isOpenTo($user, $key) && ! $linked->isListedFor($user) ? $key : null,
+            ];
+        }
         $versions = Blueprint::with('latestVersion')->whereIn('id', array_column($blueprints, 'id'))->get()->mapWithKeys(fn (Blueprint $b) => [$b->id => $b->latestVersion]);
 
         return Inertia::render('Projects/Create', [
@@ -334,14 +347,14 @@ class ProjectsController extends Controller
 
         $blueprint = Blueprint::with('owner')->find($validated['blueprint_id']);
 
-        if (! self::blueprintOpenTo($request->user(), $blueprint) || ! $blueprint->latestVersion) {
+        if (! self::blueprintOpenTo($request->user(), $blueprint, $validated['blueprint_key'] ?? null) || ! $blueprint->latestVersion) {
             return back()->withErrors(['blueprint_id' => 'Choose a blueprint.']);
         }
 
         // Checked before anything is made, so a problem with the blueprint creates neither
         $newBlueprint = filled($validated['new_blueprint'] ?? null) ? self::blueprintInput($request, $validated['new_blueprint']) : null;
 
-        $resolver = new Resolver($request->user());
+        $resolver = (new Resolver($request->user()))->opening($blueprint);
         $resolved = $resolver->resolve(self::choicesFrom($validated, $blueprint));
 
         if (($validated['github']['enabled'] ?? false) && ($reason = Scaffolder::unavailableFor($resolved['language']))) {
@@ -394,6 +407,8 @@ class ProjectsController extends Controller
         return [
             'name' => ['required', 'string', 'max:100'],
             'blueprint_id' => ['required', 'integer'],
+            // An unlisted blueprint's link key, which opens it by id
+            'blueprint_key' => ['nullable', 'string', 'max:64'],
             'language' => ['nullable', Rule::in(Project::LANGUAGES)],
             'workflow' => ['nullable', Rule::in(ProjectDefaults::WORKFLOW_KEYS)],
             'description' => ['nullable', 'string', 'max:500'],
@@ -446,8 +461,8 @@ class ProjectsController extends Controller
     public function edit(Request $request, string $slug): Response
     {
         $project = $request->user()->projects()->listed()->where('slug', $slug)->with('blueprintVersion')->firstOrFail();
-        $create = $this->create($request);
         $blueprintId = $project->blueprintVersion?->blueprint_id;
+        $create = $this->create($request, $blueprintId);
 
         return $create->with([
             'editing' => [
@@ -491,7 +506,7 @@ class ProjectsController extends Controller
         }
 
         $blueprint = Blueprint::with('owner')->find($validated['blueprint_id']);
-        if (! self::blueprintOpenTo($request->user(), $blueprint) || ! $blueprint->latestVersion) {
+        if (! self::blueprintOpenTo($request->user(), $blueprint, $validated['blueprint_key'] ?? null) || ! $blueprint->latestVersion) {
             return back()->withErrors(['blueprint_id' => 'Choose a blueprint.']);
         }
 
@@ -499,7 +514,7 @@ class ProjectsController extends Controller
         if (isset($project->choices['data_entries'])) {
             $validated['data_entries'] = $project->choices['data_entries'];
         }
-        $resolved = (new Resolver($request->user()))->resolve(self::choicesFrom($validated, $blueprint));
+        $resolved = (new Resolver($request->user()))->opening($blueprint)->resolve(self::choicesFrom($validated, $blueprint));
         $project->update(Resolver::setupAttributes($validated['name'], $resolved) + [
             'description' => $validated['description'] ?? null,
             'choices' => self::storedChoices($validated),
@@ -519,6 +534,7 @@ class ProjectsController extends Controller
     {
         $validated = $request->validate([
             'blueprint_id' => ['required', 'integer'],
+            'blueprint_key' => ['nullable', 'string', 'max:64'],
             'name' => ['nullable', 'string', 'max:100'],
             'language' => ['nullable', Rule::in(Project::LANGUAGES)],
             'workflow' => ['nullable', Rule::in(ProjectDefaults::WORKFLOW_KEYS)],
@@ -556,10 +572,10 @@ class ProjectsController extends Controller
             ...self::settingRules(),
         ]);
         $blueprint = Blueprint::with('owner', 'latestVersion.facetVersions.facet')->find($validated['blueprint_id']);
-        abort_unless(self::blueprintOpenTo($request->user(), $blueprint) && $blueprint->latestVersion, 404);
+        abort_unless(self::blueprintOpenTo($request->user(), $blueprint, $validated['blueprint_key'] ?? null) && $blueprint->latestVersion, 404);
 
         try {
-            $resolved = (new Resolver($request->user()))->resolve(self::choicesFrom(['name' => filled($validated['name'] ?? null) ? $validated['name'] : 'project'] + $validated, $blueprint));
+            $resolved = (new Resolver($request->user()))->opening($blueprint)->resolve(self::choicesFrom(['name' => filled($validated['name'] ?? null) ? $validated['name'] : 'project'] + $validated, $blueprint));
         } catch (ValidationException $e) {
             return response()->json(['problem' => collect($e->errors())->flatten()->first()], 422);
         }

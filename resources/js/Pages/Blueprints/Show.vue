@@ -21,6 +21,8 @@ const fragments = computed(() => [props.version.base, ...props.version.facets]);
 const kindNames = { tool: 'Tool', package_set: 'Package set', skill_set: 'Skill set', setting: 'Setting', legacy: 'Older piece', retired: 'Older piece' };
 const outdated = computed(() => fragments.value.filter((f) => f.version < f.latest_version));
 
+// An unlisted blueprint opened by its link passes the key on
+const useHref = computed(() => `/projects/create?blueprint=${props.blueprint.id}${props.link_key ? `&key=${encodeURIComponent(props.link_key)}` : ''}`);
 const fork = () => router.post(`/blueprints/${props.blueprint.id}/fork`, props.link_key ? { key: props.link_key } : {});
 const destroy = async () => {
     if (await ask(`Delete ${props.blueprint.name}? This can't be undone.`)) {
@@ -45,7 +47,7 @@ const date = (value) => new Date(value).toLocaleDateString();
                         <UiButton v-if="blueprint.public_url" :href="blueprint.public_url" variant="ghost">Public page</UiButton>
                         <UiButton variant="outline" @click="fork">Copy and edit</UiButton>
                         <Link v-if="blueprint.editable" :href="`/blueprints/${blueprint.id}/edit`"><UiButton variant="outline">Edit</UiButton></Link>
-                        <Link :href="`/projects/create?blueprint=${blueprint.id}`"><UiButton>Use</UiButton></Link>
+                        <Link :href="useHref"><UiButton>Use</UiButton></Link>
                     </template>
                 </PageHeader>
                 <div class="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">

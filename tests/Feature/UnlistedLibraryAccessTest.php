@@ -193,6 +193,37 @@ class UnlistedLibraryAccessTest extends TestCase
         $this->getJson('/api/v1/skills/sync/'.$copy->sync_id)->assertOk()->assertJsonPath('parent', null);
     }
 
+    public function test_an_unlisted_blueprint_opened_by_its_link_starts_a_project(): void
+    {
+        foreach ([$this->owner, User::factory()->create(['email_verified_at' => now(), 'handle' => null])] as $owner) {
+            $blueprint = Blueprint::create(['user_id' => $owner->id, 'key' => 'linked', 'name' => 'Linked blueprint', 'language' => 'r', 'visibility' => 'unlisted']);
+            $blueprint->publish(Facet::whereNull('user_id')->where('key', 'project')->firstOrFail()->latestVersion, []);
+            $key = $blueprint->fresh()->linkKey();
+
+            // Without its key, the form neither lists nor takes it
+            $this->actingAs($this->viewer)->get("/projects/create?blueprint={$blueprint->id}")
+                ->assertInertia(fn (Assert $page) => $page->where('blueprints', fn ($rows) => collect($rows)->doesntContain('id', $blueprint->id)));
+            $this->actingAs($this->viewer)->post('/projects', ['name' => 'No key', 'blueprint_id' => $blueprint->id, 'language' => 'r'])->assertSessionHasErrors('blueprint_id');
+
+            // With it, the form lists it, previews it, and creates a project from it
+            $this->actingAs($this->viewer)->get("/projects/create?blueprint={$blueprint->id}&key={$key}")
+                ->assertInertia(fn (Assert $page) => $page->where('selected', $blueprint->id)
+                    ->where('blueprints', fn ($rows) => collect($rows)->contains(fn ($row) => $row['id'] === $blueprint->id && $row['link_key'] === $key)));
+            $this->actingAs($this->viewer)->postJson('/projects/preview', ['blueprint_id' => $blueprint->id, 'blueprint_key' => $key, 'language' => 'r'])->assertOk();
+            $this->actingAs($this->viewer)->post('/projects', ['name' => "From {$owner->id}", 'blueprint_id' => $blueprint->id, 'blueprint_key' => $key, 'language' => 'r'])
+                ->assertSessionHasNoErrors()->assertRedirect();
+            $this->assertSame($blueprint->latestVersion->id, $this->viewer->projects()->latest('id')->first()->blueprint_version_id);
+        }
+    }
+
+    public function test_an_unlisted_blueprints_present_dialog_has_no_short_code(): void
+    {
+        $blueprint = $this->blueprint();
+        $this->get('/b/'.$blueprint->fresh()->linkKey())->assertOk()
+            ->assertSee('Scan the code, or type the address.')
+            ->assertDontSee(', enter', false);
+    }
+
     public function test_public_items_still_open_by_id(): void
     {
         $blueprint = $this->blueprint('public');

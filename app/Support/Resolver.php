@@ -40,11 +40,25 @@ class Resolver
     /** @var array<string, FacetVersion> */
     private array $workflowPieces = [];
 
+    /** A blueprint the person opened by its link, which its handle alone may not name. */
+    private ?Blueprint $opened = null;
+
     /**
      * @param  bool  $withDefaults  false when building a blueprint: no default blueprint, workflow, or Framework settings
      * @param  array<string, mixed>|null  $defaults  in place of ProjectDefaults::for(); [] for none, as on a blueprint's public page
      */
     public function __construct(private User $user, private bool $withDefaults = true, private ?array $defaults = null) {}
+
+    /**
+     * Resolve this blueprint's handle to it, as a form names it by id after
+     * checking the person may open it, such as an unlisted one by its link.
+     */
+    public function opening(Blueprint $blueprint): static
+    {
+        $this->opened = $blueprint;
+
+        return $this;
+    }
 
     /**
      * Resolve choices into layers, bottom to top, so the shared merge (later
@@ -693,6 +707,9 @@ class Resolver
 
     private function findBlueprint(string $handle): BlueprintVersion
     {
+        if ($this->opened?->handle === $handle && $this->opened->latestVersion) {
+            return $this->opened->latestVersion->loadMissing('blueprint', 'base.facet.owner', 'facetVersions.facet.owner');
+        }
         $blueprint = Blueprint::visibleTo($this->user)->with('owner', 'latestVersion.base.facet.owner', 'latestVersion.facetVersions.facet.owner')
             ->get()->sortBy(fn (Blueprint $b) => $this->rank($b))
             ->first(fn (Blueprint $b) => $b->isNamedBy($handle, $this->user) || ($b->isSystem() && $b->key === $handle));
