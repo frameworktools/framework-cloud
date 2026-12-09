@@ -116,7 +116,7 @@ class ShareController extends Controller
     private function find(Request $request, string $type, int $id): Model
     {
         $user = $request->user();
-        $projects = $user->projects()->withTrashed()->select('id');
+        $projects = $user->projects()->select('id');
 
         return match ($type) {
             'artifact' => Document::whereIn('project_id', $projects)->findOrFail($id),

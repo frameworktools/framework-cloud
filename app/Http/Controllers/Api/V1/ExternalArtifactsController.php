@@ -42,8 +42,12 @@ class ExternalArtifactsController extends Controller
         }
         $result = DB::transaction(function () use ($project, $data) {
             Project::whereKey($project->id)->lockForUpdate()->firstOrFail();
-            $document = Document::firstOrNew(['project_id' => $project->id, 'slug' => $data['slug']]);
+            $document = Document::withTrashed()->firstOrNew(['project_id' => $project->id, 'slug' => $data['slug']]);
             abort_if($document->exists && (($document->driver ?? 'cloud') !== $data['driver'] || $document->merged_at || $document->merged_into_id), 409, 'This slug belongs to another publication.');
+            // Publishing again under a deleted artifact's name brings it back from the Trash
+            if ($document->trashed()) {
+                $document->restore();
+            }
             if ($document->exists && ($version = $document->versions()->where('number', $data['version'])->first())) {
                 abort_unless(hash_equals($version->checksum ?? '', $data['sha256']) && $version->external_url === ($data['version_url'] ?? $data['url'] ?? null), 409, 'This version already has different content.');
 

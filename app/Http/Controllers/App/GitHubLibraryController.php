@@ -32,8 +32,12 @@ class GitHubLibraryController extends Controller
             $read = $this->repo($request)->readSkill($url);
             ['key' => $key, 'description' => $description, 'title' => $title, 'summary' => $summary] = Skill::frontmatter($read['content'], 'url');
 
-            if (Skill::where('user_id', $user->id)->where('key', $key)->exists()) {
-                throw ValidationException::withMessages(['url' => "You already have a skill named {$key}."]);
+            // A skill in the Trash keeps its name
+            $existing = Skill::withTrashed()->where('user_id', $user->id)->where('key', $key)->first();
+            if ($existing) {
+                throw ValidationException::withMessages(['url' => $existing->trashed()
+                    ? "A deleted skill is named {$key}. Restore it from the Trash, or choose another name."
+                    : "You already have a skill named {$key}."]);
             }
 
             $layerCheck = Layer::problems(['skills' => [$key => ['content' => $read['content'], 'files' => $read['files']]]], 'facet');

@@ -197,10 +197,10 @@ class Document extends Model
         return $this->visibility === 'public' && ($this->driver ?? 'cloud') === 'cloud';
     }
 
-    /** The readable URL, when the document is public and its owner has a handle. */
+    /** The readable URL, when the document is public, its project isn't deleted, and its owner has a handle. */
     public function readableUrl(?int $version = null): ?string
     {
-        $handle = $this->project->user->handle;
+        $handle = $this->project?->trashed() ? null : $this->project?->user?->handle;
 
         if (! $this->isReadable() || ! $handle) {
             return null;

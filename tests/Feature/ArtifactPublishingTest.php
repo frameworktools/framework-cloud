@@ -159,6 +159,27 @@ class ArtifactPublishingTest extends TestCase
         $this->withToken($project->issuePullToken())->post('/api/v1/documents', ['file' => UploadedFile::fake()->createWithContent('second-source.html', '<html>changed</html>')], ['Accept' => 'application/json'])->assertUnprocessable();
     }
 
+    public function test_a_merge_that_fails_after_copying_removes_its_copies(): void
+    {
+        Storage::fake('local');
+        $project = Project::factory()->create();
+        $target = $this->publish($project, 'target.html');
+        $source = $this->publish($project, 'source.svg', '<svg xmlns="http://www.w3.org/2000/svg"></svg>');
+        $before = Storage::disk('local')->allFiles();
+        Event::listen('eloquent.creating: App\\Models\\DocumentVersion', function () {
+            throw new \RuntimeException('Simulated version persistence failure.');
+        });
+
+        try {
+            app(ArtifactPublisher::class)->merge($target, $source);
+            $this->fail('Expected the merge to fail.');
+        } catch (\RuntimeException) {
+            $this->assertSame($before, Storage::disk('local')->allFiles());
+            $this->assertSame(1, $target->versions()->count());
+            $this->assertNull($source->fresh()->merged_into_id);
+        }
+    }
+
     public function test_merged_source_stays_frozen_when_the_destination_is_deleted(): void
     {
         Storage::fake('local');

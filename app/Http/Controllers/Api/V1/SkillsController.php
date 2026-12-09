@@ -112,8 +112,8 @@ class SkillsController extends Controller
             'editable' => $skill->user_id === $user->id,
             'language' => $language,
             'content' => $skill->latestVersion?->contentFor($language),
-            // The account's own skill opens in the editor; another's unlisted one needs its link key
-            'url' => $skill->user_id === $user->id ? route('skills.edit', $skill) : $skill->appUrl(),
+            // The editor for whoever can edit it; another's unlisted one needs its link key
+            'url' => $skill->isEditableBy($user) ? route('skills.edit', $skill) : $skill->appUrl(),
             // Anyone can open it; null while the skill is private
             'public_url' => $skill->publicUrl(),
             // Short link and QR code (SVG, PNG) for slides; null while private

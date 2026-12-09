@@ -129,6 +129,34 @@ class PiecesTest extends TestCase
         $this->withToken($this->token($user))->postJson('/api/v1/projects', ['name' => 'Other', 'slug' => 'Not A Slug'])->assertJsonValidationErrors('slug');
     }
 
+    public function test_a_project_slug_cannot_shadow_a_route(): void
+    {
+        $user = User::factory()->create();
+        $token = $this->token($user);
+
+        foreach (['create', 'preview', 'pull', 'setup', 'data', '2024'] as $slug) {
+            $this->withToken($token)->postJson('/api/v1/projects', ['name' => 'Other', 'slug' => $slug])->assertJsonValidationErrors('slug');
+        }
+        foreach (['Pull', 'Setup', 'Data', 'Preview', '2024', '!!!'] as $name) {
+            $this->withToken($token)->postJson('/api/v1/projects', ['name' => $name])->assertJsonValidationErrors('name');
+        }
+        $this->withToken($token)->postJson('/api/v1/projects', ['name' => 'Survey 2024'])->assertCreated()->assertJsonPath('slug', 'survey-2024');
+        $this->assertSame(['survey-2024'], $user->projects()->pluck('slug')->all());
+    }
+
+    public function test_the_older_registration_refuses_the_same_slugs(): void
+    {
+        $user = User::factory()->create();
+        $token = $this->token($user);
+
+        foreach (['Create', 'Preview', 'Pull', 'Setup', 'Data', '2024', '!!!'] as $name) {
+            $this->withToken($token)->postJson('/api/v1/projects', ['name' => $name, 'project_type' => 'project'])
+                ->assertUnprocessable()->assertJsonPath('message', 'Choose a different name.');
+        }
+        $this->assertSame(0, $user->projects()->count());
+        $this->withToken($token)->postJson('/api/v1/projects', ['name' => 'Data 2024', 'project_type' => 'project'])->assertCreated()->assertJsonPath('project.slug', 'data-2024');
+    }
+
     public function test_a_project_created_from_a_spec_has_exactly_that_spec_as_its_layers(): void
     {
         $user = User::factory()->create();

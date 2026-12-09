@@ -160,8 +160,12 @@ class SkillsController extends Controller
         $user = $request->user();
         abort_unless($skill->isOpenTo($user, $request->input('key')), 404);
 
-        if (Skill::where('user_id', $user->id)->where('key', $skill->key)->exists()) {
-            return back()->withErrors(['skill' => "You already have a skill named {$skill->key}."]);
+        // A skill in the Trash keeps its name
+        $existing = Skill::withTrashed()->where('user_id', $user->id)->where('key', $skill->key)->first();
+        if ($existing) {
+            return back()->withErrors(['skill' => $existing->trashed()
+                ? "A deleted skill is named {$skill->key}. Restore it from the Trash, or choose another name."
+                : "You already have a skill named {$skill->key}."]);
         }
 
         $source = $skill->latestVersion;

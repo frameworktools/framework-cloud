@@ -638,8 +638,8 @@ class Resolver
         $field = $slug === null ? 'name' : 'slug';
         $slug ??= str($name)->slug()->value();
 
-        if ($slug === '' || $slug === 'create') {
-            throw ValidationException::withMessages([$field => 'Choose a different name.']);
+        if (! Project::slugAllowed($slug)) {
+            throw ValidationException::withMessages([$field => "Choose a different {$field}."]);
         }
         if ($this->user->projects()->where('slug', $slug)->exists()) {
             throw ValidationException::withMessages([$field => $field === 'slug' ? "You already have a project at {$slug}." : 'You already have a project with this name.']);

@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Models\Collection;
+use App\Models\Document;
 use App\Models\Project;
 use App\Models\Report;
 use App\Models\ShortLink;
@@ -124,5 +126,39 @@ class ShortLinkTest extends TestCase
         // The QR route draws only links this server signed
         $this->get('/qr?url='.urlencode('https://evil.example/phish').'&format=svg')->assertForbidden();
         $this->get(str_replace(urlencode($report->shareUrl()), urlencode('https://evil.example/phish'), $share['qr_svg']))->assertForbidden();
+    }
+
+    public function test_things_in_a_deleted_project_stop_opening_and_sharing(): void
+    {
+        $report = $this->report();
+        $project = $report->project;
+        $owner = $project->user;
+        $owner->forceFill(['handle' => 'owner'])->save();
+        $document = Document::create([
+            'project_id' => $project->id, 'title' => 'Estimates', 'slug' => 'estimates', 'key' => Document::newKey(),
+            'content_type' => 'text/csv', 'disk_path' => 'artifacts/p/content', 'size_bytes' => 4, 'kind' => 'table', 'visibility' => 'public',
+        ]);
+        $collection = Collection::create(['project_id' => $project->id, 'title' => 'Figures', 'slug' => 'figures', 'key' => Str::random(24), 'visibility' => 'public']);
+        $codes = [ShortLink::for($report)->code, ShortLink::for($document)->code, ShortLink::for($collection)->code];
+        $this->get("/go/{$codes[1]}")->assertRedirect($document->readableUrl());
+
+        $project->delete();
+        $document = $document->fresh();
+
+        $this->assertNull($document->readableUrl());
+        $this->assertSame($document->publicUrl(), $document->shareUrl());
+        foreach ([$report->fresh(), $document, $collection->fresh()] as $model) {
+            $this->assertFalse(Share::shareable($model));
+            $this->assertNull(Share::for($model));
+        }
+        foreach ($codes as $code) {
+            $this->get("/go/{$code}")->assertNotFound();
+            $this->get("/go?code={$code}")->assertOk()->assertSee('No page has the code');
+            $this->get("/go/{$code}/qr.svg?download=1")->assertNotFound();
+        }
+        foreach (['report' => $report->id, 'artifact' => $document->id, 'collection' => $collection->id] as $type => $id) {
+            $this->actingAs($owner)->getJson("/share/{$type}/{$id}")->assertNotFound();
+            $this->actingAs($owner)->postJson("/share/{$type}/{$id}", ['visibility' => 'public'])->assertNotFound();
+        }
     }
 }

@@ -46,6 +46,25 @@ class CollectionsTest extends TestCase
         $this->post("/projects/{$project->id}/collections", ['title' => 'Other'])->assertNotFound();
     }
 
+    public function test_an_unfiled_collection_shows_artifacts_from_any_of_the_accounts_projects(): void
+    {
+        $owner = User::factory()->create();
+        $document = $this->artifact(Project::factory()->for($owner)->create());
+        $this->actingAs($owner)->post('/collections', ['title' => 'Paper figures'])->assertRedirect();
+        $collection = Collection::sole();
+        $this->assertTrue($collection->project->is_home);
+        $this->post("/collections/{$collection->id}/items", ['document_id' => $document->id])->assertSessionHasNoErrors();
+
+        $this->get($collection->shareUrl())->assertOk()->assertSee('Model estimates');
+        $collection->update(['visibility' => 'public']);
+        $this->app['auth']->forgetGuards();
+        $this->get($collection->shareUrl())->assertOk()->assertSee('Model estimates');
+
+        // Another account's artifact never shows
+        $collection->items()->update(['document_id' => $this->artifact(Project::factory()->create(), ['title' => 'Someone else'])->id]);
+        $this->get($collection->shareUrl())->assertOk()->assertDontSee('Someone else');
+    }
+
     public function test_artifacts_can_appear_in_multiple_collections_but_must_belong_to_project(): void
     {
         $owner = User::factory()->create();

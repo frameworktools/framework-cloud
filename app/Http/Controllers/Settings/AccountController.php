@@ -64,12 +64,20 @@ class AccountController extends Controller
             throw ValidationException::withMessages(['email' => 'This server can’t send email yet, so your sign-in email can’t change.']);
         }
 
+        // The handle and profile change only when sent
+        if (array_key_exists('handle', $validated)) {
+            $user->forceFill(['handle' => $validated['handle'] ?: null]);
+        }
+        if (array_key_exists('profile_public', $validated)) {
+            $user->forceFill(['profile_public' => (bool) $validated['profile_public']]);
+        }
         // A profile can only be public once it has a handle to be public at
+        if (blank($user->handle)) {
+            $user->forceFill(['profile_public' => false]);
+        }
         $user->forceFill([
             'name' => $validated['name'],
             'pending_email' => $changing ? $validated['email'] : null,
-            'handle' => $validated['handle'] ?: null,
-            'profile_public' => ($validated['profile_public'] ?? false) && filled($validated['handle']),
         ]);
 
         $user->save();
