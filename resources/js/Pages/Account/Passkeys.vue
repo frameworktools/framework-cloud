@@ -62,6 +62,7 @@ async function addPasskey() {
         if (!response.ok) throw new Error('Could not start passkey creation.');
         const attestation = await window.passkeys.createWithOptions(await response.json());
         router.post('/account/passkeys', { passkey: attestation, name: name.value }, {
+            onError: (errors) => { error.value = errors.passkey ?? errors.name ?? 'That passkey could not be saved. Try again.'; },
             onFinish: () => { busy.value = false; name.value = ''; },
         });
     } catch (e) {

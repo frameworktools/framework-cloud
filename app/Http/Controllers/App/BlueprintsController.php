@@ -29,6 +29,7 @@ class BlueprintsController extends Controller
     {
         $user = $request->user();
         $doc = $user->globalSettings()->document;
+        $defaults = ProjectDefaults::for($user);
 
         return Inertia::render('Blueprints/Index', [
             'blueprints' => Blueprint::listedFor($user)->with(Library::BLUEPRINT_WITH)
@@ -39,9 +40,11 @@ class BlueprintsController extends Controller
                     'can_be_default' => ($b->isSystem() && in_array($b->key, Project::TYPES, true)) || $b->user_id === $user->id,
                 ])->values(),
             // Where browsing starts: the saved language and each language's workflow
-            'language' => ProjectDefaults::for($user)['language'] ?? ProjectDefaults::LANGUAGE,
+            'language' => $defaults['language'] ?? ProjectDefaults::LANGUAGE,
             'workflows' => ProjectDefaults::workflows(Arr::get($doc, 'defaults.workflows')),
-            'default_blueprint' => ProjectDefaults::for($user)['blueprint'],
+            'default_blueprint' => $defaults['blueprint'],
+            // Each language's default blueprint, which Set as default changes
+            'default_blueprints' => $defaults['blueprints'] ?? [],
         ]);
     }
 

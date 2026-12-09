@@ -12,13 +12,14 @@ import UiPanel from '@/Components/UiPanel.vue';
 import EmptyState from '@/Components/EmptyState.vue';
 import PageHeader from '@/Components/PageHeader.vue';
 import { ComputerDesktopIcon, KeyIcon } from '@heroicons/vue/24/outline';
-import { usePythonServerArg, useServerArg } from '@/cloud.js';
+import { usePythonServerArg, useServerArg, useServerFlag } from '@/cloud.js';
 
 defineProps({ tokens: Array });
 
 const page = usePage();
 const serverArg = useServerArg();
 const pythonServerArg = usePythonServerArg();
+const serverFlag = useServerFlag();
 const plainToken = computed(() =>
     page.props.flash.status === 'user-token' ? page.props.flash.token : null,
 );

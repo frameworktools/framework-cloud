@@ -20,6 +20,8 @@
             },
         };
         media.addEventListener('change', apply);
+        // A choice made in another window or in the page around this frame
+        window.addEventListener('storage', (event) => { if (event.key === 'theme') apply(); });
         apply();
     })();
 </script>

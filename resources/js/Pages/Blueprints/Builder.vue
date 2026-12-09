@@ -89,7 +89,7 @@ const save = async () => {
     if (props.onboarding && activeSection.value !== 'review') { await nextSection(); return; }
     const options = { preserveScroll: true, preserveState: true, onSuccess: () => { if (draftKey) { try { sessionStorage.removeItem(draftKey); } catch { /* Browser storage may be unavailable. */ } } }, onError: errors => {
         const target = errorSection(errors);
-        if (target !== activeSection.value) router.get(sectionUrl(target), {}, { preserveState: true });
+        if (target !== activeSection.value) router.get(sectionUrl(target), {}, { preserveState: true, replace: true });
     } };
     form.transform(data => ({ ...data, workflow: workflow.value, notebook_format: sentFormat(data) }));
     if (props.onboarding) return form.post('/welcome/complete', options);
@@ -212,7 +212,8 @@ const navigation = computed(() => items.filter(item => {
     if (item.anchor === 'jupyter') return workflow.value === 'jupyter';
     return true;
 }).map(item => ({
-    section: item.anchor, label: item.label, href: sectionUrl(item.anchor), preserveState: true, preserveScroll: false, exact: true,
+    // Tabs replace the history entry: Back would open an earlier entry fresh and drop unsaved edits
+    section: item.anchor, label: item.label, href: sectionUrl(item.anchor), preserveState: true, preserveScroll: false, replace: true, exact: true,
     current: activeSection.value === item.anchor,
     onClick: props.onboarding ? event => { event.preventDefault(); navigateSection(item.anchor); } : null,
 })));
@@ -234,7 +235,7 @@ const persistProgress = async section => {
             const errors = Object.fromEntries(Object.entries(data.errors ?? { progress: ['Changes could not be saved. Try again.'] }).map(([key, messages]) => [key, messages[0]]));
             form.setError(errors);
             const target = errorSection(errors);
-            if (target !== activeSection.value) router.get(sectionUrl(target), {}, { preserveState: true });
+            if (target !== activeSection.value) router.get(sectionUrl(target), {}, { preserveState: true, replace: true });
             return false;
         }
         progressStatus.value = 'Saved';
@@ -243,7 +244,7 @@ const persistProgress = async section => {
     finally { progressSaving.value = false; }
 };
 const navigateSection = async section => {
-    if (await persistProgress(section)) router.get(sectionUrl(section), {}, { preserveState: true, preserveScroll: false });
+    if (await persistProgress(section)) router.get(sectionUrl(section), {}, { preserveState: true, preserveScroll: false, replace: true });
 };
 const nextSection = async () => {
     const index = navigation.value.findIndex(item => item.current);

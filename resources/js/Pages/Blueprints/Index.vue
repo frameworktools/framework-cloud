@@ -19,6 +19,7 @@ const props = defineProps({
     language: String, // the saved language
     workflows: Object, // each language's preferred workflow
     default_blueprint: String,
+    default_blueprints: { type: Object, default: () => ({}) }, // language → its default blueprint's handle
 });
 const page = usePage();
 
@@ -82,7 +83,7 @@ const openIn = (section) => {
     if (ids.includes(chosen[section.key])) return chosen[section.key];
     // Collapsed on purpose: none open until one is chosen
     if (chosen[section.key] === null) return null;
-    return section.rows.find(isDefault)?.id ?? section.rows.find((b) => b.handle === props.default_blueprint)?.id ?? ids[0];
+    return section.rows.find(isDefault)?.id ?? section.rows.find((b) => b.handle === defaultHandle.value)?.id ?? ids[0];
 };
 // Choosing the open one again collapses it
 const choose = (section, id) => (chosen[section.key] = openIn(section) === id ? null : id);
@@ -91,7 +92,9 @@ const pick = (section, id) => window.getSelection()?.toString() || choose(sectio
 const source = (b) => ({ url: `/blueprints/${b.id}/preview`, body: { language: language.value, workflow: workflow.value } });
 const prefetch = (b) => { const { url, body } = source(b); prefetchPreview(url, body, page.props.csrf); };
 
-const isDefault = (b) => b.handle === props.default_blueprint && props.workflows?.[language.value] === workflow.value;
+// Each language has its own default blueprint
+const defaultHandle = computed(() => props.default_blueprints?.[language.value] ?? props.default_blueprint);
+const isDefault = (b) => b.handle === defaultHandle.value && props.workflows?.[language.value] === workflow.value;
 const lastDefault = ref(null);
 const setDefault = (b) => {
     lastDefault.value = { name: b.name, language: language.value, workflow: workflow.value };

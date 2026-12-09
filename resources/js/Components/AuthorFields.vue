@@ -9,7 +9,15 @@ import { countryOptions } from '@/countries.js';
 
 const props = defineProps({ form: { type: Object, required: true } });
 const blank = () => ({ name: '', department: '', city: '', country: '' });
-watch(() => props.form.affiliations.length, length => { if (!length) props.form.affiliations.push(blank()); }, { immediate: true });
+// The blank first affiliation shown on load is not a change to save
+let loading = true;
+watch(() => props.form.affiliations.length, length => {
+    if (!length) {
+        props.form.affiliations.push(blank());
+        if (loading) props.form.defaults('affiliations', [blank()]);
+    }
+    loading = false;
+}, { immediate: true });
 </script>
 
 <template>

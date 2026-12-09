@@ -11,6 +11,8 @@ import UiModal from '@/Components/UiModal.vue';
 import UiBreadcrumbs from '@/Components/UiBreadcrumbs.vue';
 import ReportArtifactPicker from '@/Components/ReportArtifactPicker.vue';
 import { artifactKind } from '@/report-artifacts.js';
+import { saveBeforeLeaving } from '@/autosave.js';
+import { copyText } from '@/clipboard.js';
 import { inputClass, selectClass, textareaClass, pageClass } from '@/ui.js';
 import UiSeparator from '@/Components/UiSeparator.vue';
 import {
@@ -37,16 +39,18 @@ const details = useForm({ title: props.collection.title, description: props.coll
 const lastSaved = ref(null);
 const failed = ref(false);
 let timer = null;
+// Resolves true once saved
 function saveDetails() {
     clearTimeout(timer);
-    if (!details.title.trim()) return;
-    if (details.processing) { timer = setTimeout(saveDetails, 800); return; }
+    if (!details.title.trim()) return Promise.resolve(false);
+    if (details.processing) { timer = setTimeout(saveDetails, 800); return Promise.resolve(false); }
     const snapshot = { ...details.data() };
-    details.patch(base, {
+    return new Promise(resolve => details.patch(base, {
         preserveScroll: true, preserveState: true,
-        onSuccess: () => { details.defaults(snapshot); lastSaved.value = new Date(); failed.value = false; },
-        onError: () => { failed.value = true; },
-    });
+        onSuccess: () => { details.defaults(snapshot); lastSaved.value = new Date(); failed.value = false; resolve(true); },
+        onError: () => { failed.value = true; resolve(false); },
+        onFinish: () => resolve(false),
+    }));
 }
 watch(() => [details.title, details.description], () => {
     if (!details.isDirty) return;
@@ -100,7 +104,7 @@ const visibilityText = {
 };
 const copied = ref(false);
 async function copyLink() {
-    await navigator.clipboard?.writeText(props.collection.url);
+    if (!await copyText(props.collection.url)) return;
     copied.value = true;
     setTimeout(() => { copied.value = false; }, 2000);
 }
@@ -186,8 +190,10 @@ async function destroy() {
 const fit = el => { el.style.height = 'auto'; el.style.height = `${el.scrollHeight}px`; };
 const vAutosize = { mounted: el => { fit(el); el.addEventListener('input', () => fit(el)); }, updated: fit };
 const warnBeforeLeaving = event => { if (details.isDirty || sharing.isDirty) event.preventDefault(); };
+// A link away waits for the title and introduction to save
+const stopSaving = saveBeforeLeaving(router, { busy: () => details.processing, unsaved: () => details.isDirty && !!details.title.trim(), save: saveDetails });
 onMounted(() => { clock = setInterval(() => { now.value = Date.now(); }, 15000); window.addEventListener('beforeunload', warnBeforeLeaving); });
-onBeforeUnmount(() => { clearInterval(clock); clearTimeout(timer); window.removeEventListener('beforeunload', warnBeforeLeaving); });
+onBeforeUnmount(() => { clearInterval(clock); clearTimeout(timer); stopSaving(); window.removeEventListener('beforeunload', warnBeforeLeaving); });
 </script>
 
 <template>

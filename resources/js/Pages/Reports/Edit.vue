@@ -12,6 +12,7 @@ import UiBreadcrumbs from '@/Components/UiBreadcrumbs.vue';
 import ReportArtifactPicker from '@/Components/ReportArtifactPicker.vue';
 import ReportToolbar from '@/Components/ReportToolbar.vue';
 import { artifactKind } from '@/report-artifacts.js';
+import { saveBeforeLeaving } from '@/autosave.js';
 import {
     ArrowTopRightOnSquareIcon, ChevronUpIcon, ChevronDownIcon, DocumentDuplicateIcon, TrashIcon, PlusIcon,
     DocumentTextIcon, PhotoIcon, EyeIcon, CheckCircleIcon, ExclamationTriangleIcon, ArrowPathIcon,
@@ -42,12 +43,20 @@ const words = computed(() => form.blocks.reduce((total, block) => {
     const plain = block.text.replace(/<[^>]*>/g, ' ').replace(/&[a-z]+;/g, ' ').trim();
     return total + (plain ? plain.split(/\s+/).length : 0);
 }, 0));
-// Previews come from this site, so each frame can take the height of what it shows
+// Previews come from this site, so each frame can take the height of what it shows, and keeps it as a live chart draws
+const frameObservers = new Map();
 function fitPreview(event) {
     const frame = event.target;
+    frameObservers.get(frame)?.disconnect();
     try {
         const content = frame.contentDocument?.querySelector('main') || frame.contentDocument?.body;
-        if (content) frame.style.height = `${Math.min(720, Math.max(160, content.scrollHeight + 4))}px`;
+        if (!content) return;
+        const fit = () => { frame.style.height = `${Math.min(720, Math.max(160, content.scrollHeight + 4))}px`; };
+        fit();
+        const observer = new ResizeObserver(() => (frame.isConnected ? fit() : observer.disconnect()));
+        observer.observe(content);
+        for (const child of content.children) observer.observe(child);
+        frameObservers.set(frame, observer);
     } catch { /* a preview from another origin keeps its default height */ }
 }
 const embedUrl = block => {
@@ -131,15 +140,17 @@ function payload(data) {
 const lastSaved = ref(null);
 const failed = ref(false);
 let timer = null;
+// Resolves true once saved. A save waits for a publish in flight, which it would otherwise cancel.
 function save() {
     clearTimeout(timer);
-    if (form.processing) { timer = setTimeout(save, 800); return; }
+    if (form.processing || publication.processing) { timer = setTimeout(save, 800); return Promise.resolve(false); }
     const snapshot = { ...JSON.parse(JSON.stringify(form.data())), password: '', remove_password: false };
-    form.transform(payload).patch(base, {
+    return new Promise(resolve => form.transform(payload).patch(base, {
         preserveScroll: true, preserveState: true,
-        onSuccess: () => { form.password = ''; form.remove_password = false; form.defaults(snapshot); lastSaved.value = new Date(); failed.value = false; },
-        onError: () => { failed.value = true; },
-    });
+        onSuccess: () => { form.password = ''; form.remove_password = false; form.defaults(snapshot); lastSaved.value = new Date(); failed.value = false; resolve(true); },
+        onError: () => { failed.value = true; resolve(false); },
+        onFinish: () => resolve(false),
+    }));
 }
 const passwordPending = computed(() => form.password.trim() !== '' || form.remove_password);
 watch(() => JSON.stringify(payload({ ...form.data(), password: '', remove_password: false })), () => {
@@ -158,8 +169,10 @@ function publish() {
 const now = ref(Date.now());
 let clock;
 const warnBeforeLeaving = event => { if (form.isDirty) event.preventDefault(); };
+// A link away waits for the pending autosave. A new password still waits for Save draft.
+const stopSaving = saveBeforeLeaving(router, { busy: () => busy.value, unsaved: () => form.isDirty && !passwordPending.value, save });
 onMounted(() => { clock = setInterval(() => { now.value = Date.now(); }, 15000); window.addEventListener('beforeunload', warnBeforeLeaving); });
-onBeforeUnmount(() => { clearInterval(clock); clearTimeout(timer); window.removeEventListener('beforeunload', warnBeforeLeaving); });
+onBeforeUnmount(() => { clearInterval(clock); clearTimeout(timer); stopSaving(); frameObservers.forEach(observer => observer.disconnect()); window.removeEventListener('beforeunload', warnBeforeLeaving); });
 const status = computed(() => {
     if (publication.processing) return { text: 'Publishing…', icon: ArrowPathIcon, tone: 'text-slate-500 dark:text-slate-400', spin: true };
     if (form.processing) return { text: 'Saving…', icon: ArrowPathIcon, tone: 'text-slate-500 dark:text-slate-400', spin: true };

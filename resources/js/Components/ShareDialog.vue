@@ -34,6 +34,9 @@ const request = async (method, body) => {
     return data;
 };
 
+// A response for another target than the one now open is dropped
+const stale = (target) => props.target !== target;
+
 watch(() => props.target, async (target) => {
     show.value = Boolean(target);
     if (!target) return;
@@ -41,21 +44,26 @@ watch(() => props.target, async (target) => {
     view.value = target.type === 'artifact' && target.view === 'embed' ? 'embed' : 'link';
     try {
         const data = await request('GET');
+        if (stale(target)) return;
         state.value = { ...state.value, loading: false, ...loaded(data) };
     } catch (e) {
+        if (stale(target)) return;
         state.value = { ...state.value, loading: false, error: e.message };
     }
 });
 
 const open = async (visibility) => {
+    const target = props.target;
     state.value.saving = true;
     state.value.error = null;
     try {
         const data = await request('POST', { visibility });
+        if (stale(target)) return;
         state.value = { ...state.value, saving: false, ...loaded(data) };
         // The list shows each thing's sharing; bring it up to date
         router.reload({ preserveScroll: true });
     } catch (e) {
+        if (stale(target)) return;
         state.value = { ...state.value, saving: false, error: e.message };
     }
 };

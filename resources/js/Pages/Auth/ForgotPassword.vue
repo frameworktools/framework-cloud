@@ -10,7 +10,8 @@ const page = usePage();
 const sent = computed(() => page.props.flash.status === 'reset-link-sent');
 
 const form = useForm({ email: '' });
-const send = () => form.post('/forgot-password');
+// The server keeps addresses in lowercase
+const send = () => form.transform((data) => ({ ...data, email: data.email.trim().toLowerCase() })).post('/forgot-password');
 </script>
 
 <template>

@@ -155,13 +155,22 @@
         <a href="{{ config('app.url') }}" class="hover:text-sky-700 dark:hover:text-sky-300">Published with Framework</a>
     </footer>
     <script>
-        // Embedded artifacts come from this site, so each frame can take the height of what it shows
-        document.querySelectorAll('[data-fit-frame]').forEach((frame) => frame.addEventListener('load', () => {
-            try {
-                const content = frame.contentDocument?.querySelector('main') || frame.contentDocument?.body;
-                if (content) frame.style.height = `${Math.min(1600, Math.max(200, content.scrollHeight + 4))}px`;
-            } catch { /* a frame from another origin keeps its height */ }
-        }));
+        // Embedded artifacts come from this site, so each frame can take the height of what it shows, and keeps it as a live chart draws
+        document.querySelectorAll('[data-fit-frame]').forEach((frame) => {
+            let observer;
+            frame.addEventListener('load', () => {
+                observer?.disconnect();
+                try {
+                    const content = frame.contentDocument?.querySelector('main') || frame.contentDocument?.body;
+                    if (!content) return;
+                    const fit = () => { frame.style.height = `${Math.min(1600, Math.max(200, content.scrollHeight + 4))}px`; };
+                    fit();
+                    observer = new ResizeObserver(fit);
+                    observer.observe(content);
+                    for (const child of content.children) observer.observe(child);
+                } catch { /* a frame from another origin keeps its height */ }
+            });
+        });
     </script>
 </body>
 </html>

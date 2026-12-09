@@ -97,7 +97,7 @@ const itemClass = (item) => [
                             <template v-for="item in items" :key="item.href ?? item.anchor ?? item.heading">
                                 <div v-if="item.heading" class="mb-1 mt-4 text-xs font-semibold uppercase tracking-wider text-slate-500 first:mt-5 max-lg:hidden dark:text-slate-400">{{ item.heading }}</div>
                                 <Link
-                                    v-else-if="item.href" :href="item.href" @click="item.onClick?.($event)" :preserve-state="!!item.preserveState" :preserve-scroll="item.preserveScroll ?? !!item.preserveState" :aria-current="isActive(item) ? 'page' : undefined"
+                                    v-else-if="item.href" :href="item.href" @click="item.onClick?.($event)" :preserve-state="!!item.preserveState" :preserve-scroll="item.preserveScroll ?? !!item.preserveState" :replace="!!item.replace" :aria-current="isActive(item) ? 'page' : undefined"
                                     class="flex shrink-0 items-center justify-between gap-2 rounded-md px-3 py-2 text-sm transition lg:-mx-3" :class="itemClass(item)"
                                 >
                                     <span class="truncate">{{ item.label }}</span>

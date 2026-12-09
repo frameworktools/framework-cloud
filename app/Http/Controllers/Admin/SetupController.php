@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 use Throwable;
@@ -149,12 +150,16 @@ class SetupController extends Controller
         $input = $request->validate([
             'storage__endpoint' => ['nullable', 'string', 'max:500'],
             'storage__region' => ['nullable', 'string', 'max:100'],
-            'storage__bucket' => ['required', 'string', 'max:200'],
+            'storage__bucket' => ['nullable', 'string', 'max:200'],
             'storage__key' => ['nullable', 'string', 'max:500'],
             'storage__secret' => ['nullable', 'string', 'max:500'],
-        ], ['storage__bucket.required' => 'Fill in the bucket name first.']);
+        ]);
 
+        // A field left out or blank uses the environment's or the saved value, so a bucket set in the environment needs no name here
         $value = fn (string $key) => filled($input["storage__{$key}"] ?? null) ? $input["storage__{$key}"] : config("filesystems.disks.bucket.{$key}");
+        if (blank($value('bucket'))) {
+            throw ValidationException::withMessages(['storage__bucket' => 'Fill in the bucket name first.']);
+        }
 
         try {
             $disk = Storage::build([

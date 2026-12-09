@@ -171,6 +171,24 @@ class ServerSetupTest extends TestCase
         $this->assertSame('123456', config('services.github.app_id'));
     }
 
+    public function test_the_storage_test_uses_a_bucket_named_in_the_environment(): void
+    {
+        config(['framework.env_set' => ['FW_BUCKET_NAME'], 'filesystems.disks.bucket.bucket' => 'from-env', 'filesystems.disks.bucket.endpoint' => 'http://127.0.0.1:1']);
+
+        // The page leaves the environment's fields off the form, so no bucket is posted
+        $response = $this->actingAs($this->admin())->post('/admin/setup/storage/test', []);
+
+        $response->assertSessionDoesntHaveErrors('storage__bucket')->assertSessionHasErrors('storage');
+    }
+
+    public function test_the_storage_test_asks_for_a_bucket_when_none_is_set(): void
+    {
+        config(['filesystems.disks.bucket.bucket' => null]);
+
+        $this->actingAs($this->admin())->post('/admin/setup/storage/test', [])
+            ->assertSessionHasErrors(['storage__bucket' => 'Fill in the bucket name first.']);
+    }
+
     public function test_mail_test_needs_a_real_mailer(): void
     {
         config(['mail.default' => 'log']);
