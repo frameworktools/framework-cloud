@@ -113,8 +113,14 @@ class GitHubController extends Controller
             ]);
         }
 
-        // GitHub only reports verified addresses, so this confirms the email
-        if (! $user->hasVerifiedEmail()) {
+        // GitHub only reports verified addresses, so this confirms GitHub's
+        // email: a pending one nobody else holds becomes the sign-in email,
+        // and the account's email is verified only when it is GitHub's
+        $email = strtolower((string) $github->getEmail());
+        if (filled($email) && $user->pending_email === $email && ! User::where('email', $email)->whereKeyNot($user->id)->exists()) {
+            $user->forceFill(['email' => $email, 'email_verified_at' => now(), 'pending_email' => null])->save();
+        }
+        if (! $user->hasVerifiedEmail() && filled($email) && $user->email === $email) {
             $user->markEmailAsVerified();
             event(new Registered($user));
         }

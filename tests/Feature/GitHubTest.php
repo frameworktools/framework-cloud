@@ -193,6 +193,45 @@ class GitHubTest extends TestCase
         $this->assertSame('ghu_access', $user->fresh()->githubAccount->access_token);
     }
 
+    public function test_github_sign_in_verifies_only_the_email_github_reports(): void
+    {
+        $this->loginApp();
+        // A released account: a placeholder email, its address pending
+        $released = $this->connected(['email' => 'unconfirmed-1-abc@unconfirmed.invalid', 'pending_email' => 'ada@example.org', 'email_verified_at' => null]);
+        $this->fakeLogin(42, 'ada', 'Ada@Example.org');
+
+        $this->get('/auth/github/login/callback?code=x&state=y')->assertRedirect('/dashboard');
+
+        $released->refresh();
+        $this->assertSame('ada@example.org', $released->email);
+        $this->assertNull($released->pending_email);
+        $this->assertNotNull($released->email_verified_at);
+    }
+
+    public function test_github_sign_in_leaves_another_email_unverified(): void
+    {
+        $this->loginApp();
+        $placeholder = $this->connected(['email' => 'unconfirmed-1-abc@unconfirmed.invalid', 'pending_email' => 'taken@example.org', 'email_verified_at' => null]);
+        User::factory()->create(['email' => 'taken@example.org']);
+        $this->fakeLogin(42, 'ada', 'taken@example.org');
+
+        $this->get('/auth/github/login/callback?code=x&state=y')->assertRedirect('/dashboard');
+
+        // Someone else holds the pending address, and GitHub's email isn't the account's
+        $this->assertAuthenticatedAs($placeholder);
+        $placeholder->refresh();
+        $this->assertSame('unconfirmed-1-abc@unconfirmed.invalid', $placeholder->email);
+        $this->assertNull($placeholder->email_verified_at);
+        $this->assertSame('taken@example.org', $placeholder->pending_email);
+
+        auth()->logout();
+        $other = User::factory()->unverified()->create(['email' => 'other@example.org']);
+        (new GitHubAccount(['user_id' => $other->id, 'github_id' => 43, 'login' => 'other']))->fillTokens('ghu_x', 'ghr_x', 28800, 15897600)->save();
+        $this->fakeLogin(43, 'other', 'personal@example.org');
+        $this->get('/auth/github/login/callback?code=x&state=y')->assertRedirect('/dashboard');
+        $this->assertNull($other->fresh()->email_verified_at);
+    }
+
     public function test_github_sign_in_without_a_verified_email_is_refused(): void
     {
         $this->loginApp();
