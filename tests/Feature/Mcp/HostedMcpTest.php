@@ -745,6 +745,77 @@ class HostedMcpTest extends TestCase
             ->assertInertia(fn (AssertableInertia $page) => $page->component('OAuth/Authorize'));
     }
 
+    /** Start an authorization for an app already registered, as the signed-in owner. */
+    private function authorizeClient(User $user, string $clientId, ?string $redirect, array $extra = []): TestResponse
+    {
+        $challenge = rtrim(strtr(base64_encode(hash('sha256', Str::random(64), true)), '+/', '-_'), '=');
+
+        return $this->actingAs($user)->get('/oauth/authorize?'.http_build_query(array_filter([
+            'client_id' => $clientId, 'redirect_uri' => $redirect, 'response_type' => 'code', 'scope' => 'mcp:use',
+            'state' => 's', 'code_challenge' => $challenge, 'code_challenge_method' => 'S256',
+        ]) + $extra));
+    }
+
+    public function test_a_loopback_host_in_capitals_is_still_a_computer(): void
+    {
+        $user = $this->owner();
+        foreach (['LOCALHOST', 'LocalHost', '127.0.0.1', '[::1]'] as $host) {
+            $this->assertFalse(McpApprovedApp::rememberable($host), $host);
+        }
+
+        // Registration keeps the host in lower case
+        $registered = $this->postJson('/oauth/register', ['client_name' => 'Claude', 'redirect_uris' => ['http://LOCALHOST:5555/cb', 'HTTPS://Claude.AI/api/mcp/auth_callback']])->assertCreated();
+        $this->assertSame(['http://localhost:5555/cb', 'https://claude.ai/api/mcp/auth_callback'], $registered->json('redirect_uris'));
+
+        // An app remembered under a capitalised loopback host never skips the consent screen
+        McpApprovedApp::create(['user_id' => $user->id, 'client_name' => 'Claude', 'redirect_host' => 'LOCALHOST', 'access' => 'full']);
+        $response = $this->authorizeClient($user, $registered->json('client_id'), 'http://LOCALHOST:5555/cb');
+        $this->assertStringNotContainsString('code=', (string) $response->headers->get('Location'));
+        $this->assertSame(0, McpConnection::count());
+        $this->authorizeClient($user, $registered->json('client_id'), 'http://localhost:5555/cb')->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page->component('OAuth/Authorize')->where('redirectIsLocal', true));
+    }
+
+    public function test_an_earlier_token_never_skips_the_consent_screen(): void
+    {
+        $user = $this->owner();
+
+        // An app on a computer that connected before asks again
+        $this->connect($user, McpConnection::ACCESS_FULL);
+        $this->authorizeClient($user, $this->lastClientId, 'http://localhost:33418/callback')->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page->component('OAuth/Authorize'));
+
+        // A forgotten web app asks again, though its token still works
+        $this->connect($user, McpConnection::ACCESS_READ, null, 'https://claude.ai/api/mcp/auth_callback');
+        $this->actingAs($user)->delete('/agents/apps/'.McpApprovedApp::sole()->id)->assertRedirect();
+        $this->authorizeClient($user, $this->lastClientId, 'https://claude.ai/api/mcp/auth_callback')->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page->component('OAuth/Authorize'));
+    }
+
+    public function test_a_remembered_app_asking_for_consent_gets_the_consent_screen(): void
+    {
+        $user = $this->owner();
+        $this->connect($user, McpConnection::ACCESS_READ, null, 'https://claude.ai/api/mcp/auth_callback');
+
+        $clientId = $this->postJson('/oauth/register', ['client_name' => 'Claude', 'redirect_uris' => ['https://claude.ai/api/mcp/auth_callback']])->json('client_id');
+        $this->authorizeClient($user, $clientId, 'https://claude.ai/api/mcp/auth_callback', ['prompt' => 'consent'])->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page->component('OAuth/Authorize'));
+        $this->assertSame(1, McpConnection::active()->count());
+    }
+
+    public function test_an_app_with_one_redirect_shows_where_it_goes_when_it_names_none(): void
+    {
+        $user = $this->owner();
+        $clientId = $this->postJson('/oauth/register', ['client_name' => 'Claude', 'redirect_uris' => ['https://claude.ai/api/mcp/auth_callback']])->json('client_id');
+
+        $this->authorizeClient($user, $clientId, null)->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page->component('OAuth/Authorize')->where('redirectHost', 'claude.ai')->where('redirectIsLocal', false));
+        $this->post('/oauth/authorize', ['auth_token' => session('authToken'), 'access' => 'read'])->assertRedirect();
+
+        $this->assertSame('claude.ai', McpConnection::sole()->redirect_host);
+        $this->assertSame('claude.ai', McpApprovedApp::sole()->redirect_host);
+    }
+
     public function test_the_default_access_is_selected_for_a_new_agent(): void
     {
         $user = $this->owner();

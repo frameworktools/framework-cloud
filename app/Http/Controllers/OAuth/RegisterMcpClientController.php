@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\OAuth;
 
+use App\Models\McpApprovedApp;
 use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -31,7 +32,7 @@ class RegisterMcpClientController
 
         $client = $clients->createAuthorizationCodeGrantClient(
             name: trim((string) ($validated['client_name'] ?? '')) ?: 'AI app',
-            redirectUris: $validated['redirect_uris'],
+            redirectUris: array_map(self::normalized(...), $validated['redirect_uris']),
             confidential: false,
         );
 
@@ -44,6 +45,17 @@ class RegisterMcpClientController
             'scope' => 'mcp:use',
             'token_endpoint_auth_method' => 'none',
         ], 201);
+    }
+
+    /**
+     * The address with its scheme and host in lower case, so every later
+     * comparison of the host (loopback or not, remembered apps) sees one
+     * spelling. An authorization must then name the same lower-case address.
+     */
+    public static function normalized(string $uri): string
+    {
+        // allowedRedirect() refuses a user or password, so the authority is a host and port
+        return preg_replace_callback('#^[^:/?\#]+://[^/?\#]+#', fn (array $m) => strtolower($m[0]), $uri, 1);
     }
 
     /**
@@ -61,7 +73,7 @@ class RegisterMcpClientController
         $scheme = strtolower($parts['scheme']);
         $host = strtolower($parts['host']);
 
-        if ($scheme === 'http' && in_array($host, ['localhost', '127.0.0.1', '[::1]'], true)) {
+        if ($scheme === 'http' && McpApprovedApp::isLoopback($host)) {
             return true;
         }
 

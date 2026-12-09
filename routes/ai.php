@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\OAuth\ApproveMcpAuthorizationController;
+use App\Http\Controllers\OAuth\McpAuthorizationController;
 use App\Http\Controllers\OAuth\OAuthMetadataController;
 use App\Http\Controllers\OAuth\RegisterMcpClientController;
 use App\Http\Controllers\OAuth\RevokeTokenController;
@@ -10,7 +11,6 @@ use App\Mcp\FrameworkServer;
 use Illuminate\Support\Facades\Route;
 use Laravel\Mcp\Facades\Mcp;
 use Laravel\Passport\Http\Controllers\AccessTokenController;
-use Laravel\Passport\Http\Controllers\AuthorizationController;
 use Laravel\Passport\Http\Controllers\DenyAuthorizationController;
 
 /*
@@ -43,12 +43,13 @@ Route::middleware(EnsureAgentsEnabled::class)->group(function () {
             ->middleware('throttle:mcp-oauth')
             ->name('token');
 
-        Route::get('/authorize', [AuthorizationController::class, 'authorize'])
-            ->middleware('web')
+        // Signed in with a confirmed email, as for tokens and the Agents pages
+        Route::get('/authorize', [McpAuthorizationController::class, 'authorize'])
+            ->middleware(['web', 'auth', 'verified'])
             ->name('authorizations.authorize');
 
         Route::post('/authorize', ApproveMcpAuthorizationController::class)
-            ->middleware(['web', 'auth'])
+            ->middleware(['web', 'auth', 'verified'])
             ->name('authorizations.approve');
 
         Route::delete('/authorize', [DenyAuthorizationController::class, 'deny'])
