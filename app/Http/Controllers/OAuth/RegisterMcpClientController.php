@@ -22,7 +22,7 @@ class RegisterMcpClientController
     {
         $validated = $request->validate([
             'client_name' => ['nullable', 'string', 'max:100'],
-            'redirect_uris' => ['required', 'array', 'min:1', 'max:5'],
+            'redirect_uris' => ['required', 'array', 'list', 'min:1', 'max:5'],
             'redirect_uris.*' => ['required', 'string', 'max:500', function (string $attribute, mixed $value, Closure $fail): void {
                 if (! self::allowedRedirect((string) $value)) {
                     $fail('This redirect address is not allowed.');
@@ -32,7 +32,7 @@ class RegisterMcpClientController
 
         $client = $clients->createAuthorizationCodeGrantClient(
             name: trim((string) ($validated['client_name'] ?? '')) ?: 'AI app',
-            redirectUris: array_map(self::normalized(...), $validated['redirect_uris']),
+            redirectUris: array_values(array_map(self::normalized(...), $validated['redirect_uris'])),
             confidential: false,
         );
 

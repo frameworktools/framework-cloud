@@ -202,6 +202,26 @@ class HostedMcpTest extends TestCase
             ->assertUnprocessable();
     }
 
+    public function test_registration_stores_redirects_as_a_list(): void
+    {
+        $this->postJson('/oauth/register', ['redirect_uris' => ['first' => 'http://localhost:1/cb']])->assertUnprocessable();
+        $this->postJson('/oauth/register', ['redirect_uris' => ['http://localhost:1/cb', 'http://localhost:2/cb']])
+            ->assertCreated()->assertJsonPath('redirect_uris', ['http://localhost:1/cb', 'http://localhost:2/cb']);
+    }
+
+    public function test_authorization_refuses_list_parameters(): void
+    {
+        $clientId = $this->postJson('/oauth/register', ['redirect_uris' => ['http://localhost:1/cb']])->json('client_id');
+        $query = ['client_id' => $clientId, 'redirect_uri' => 'http://localhost:1/cb', 'response_type' => 'code', 'scope' => 'mcp:use',
+            'code_challenge' => str_repeat('a', 43), 'code_challenge_method' => 'S256', 'prompt' => 'consent'];
+        $owner = $this->owner();
+
+        foreach (['prompt', 'redirect_uri', 'client_id', 'scope', 'state'] as $name) {
+            $this->actingAs($owner)->get('/oauth/authorize?'.http_build_query([$name => [$query[$name] ?? 'x']] + $query))->assertStatus(400);
+        }
+        $this->actingAs($owner)->get('/oauth/authorize?'.http_build_query($query))->assertOk();
+    }
+
     public function test_a_signed_out_visitor_is_sent_to_sign_in_first(): void
     {
         $clientId = $this->postJson('/oauth/register', ['redirect_uris' => ['http://localhost:1/cb']])->json('client_id');
