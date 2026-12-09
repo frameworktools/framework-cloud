@@ -45,7 +45,8 @@ class PublicBlueprintController extends Controller
             'language' => $language,
             'languages' => $languages,
             'preview' => $preview,
-            'appUrl' => url("/blueprints/{$blueprint->id}"),
+            // An unlisted blueprint opens in the app by its link key, never its id alone
+            'appUrl' => $blueprint->appUrl(),
         ]);
     }
 }

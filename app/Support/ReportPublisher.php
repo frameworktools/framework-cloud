@@ -52,11 +52,63 @@ class ReportPublisher
     {
         return DB::transaction(function () use ($report, $data) {
             $this->lock($report);
+            $before = $report->visibility;
             $this->apply($report, $data);
+            $this->checkPublished($report, $before);
             $report->save();
 
             return $report;
         });
+    }
+
+    /** Share a report from the share dialog, by the rules publishing applies. */
+    public function share(Report $report, string $visibility): Report
+    {
+        return DB::transaction(function () use ($report, $visibility) {
+            $this->lock($report);
+            $before = $report->visibility;
+            $report->visibility = $visibility;
+            $this->checkPublished($report, $before);
+            $report->save();
+
+            return $report;
+        });
+    }
+
+    /**
+     * A report that opens to more readers must already meet the rules for
+     * its published version: public reports show only public artifacts, and
+     * unlisted ones no private artifacts.
+     */
+    private function checkPublished(Report $report, string $before): void
+    {
+        $rank = ['private' => 0, 'unlisted' => 1, 'public' => 2];
+        if (($rank[$report->visibility] ?? 0) <= ($rank[$before] ?? 0)) {
+            return;
+        }
+        $version = $report->versions()->first();
+        foreach ($version?->blocks ?? [] as $block) {
+            if (($block['type'] ?? null) !== 'artifact') {
+                continue;
+            }
+            $document = Document::usableIn($report->project_id)->find($block['document_id'] ?? null);
+            if ($document && ($problem = self::shareProblem($report, $document, (bool) ($block['share_unlisted'] ?? false)))) {
+                throw ValidationException::withMessages(['visibility' => $problem.' Publish a new version first.']);
+            }
+        }
+    }
+
+    /** Why a shared report can't show this artifact, or null when it can. */
+    private static function shareProblem(Report $report, Document $document, bool $share): ?string
+    {
+        $name = $document->title ?? $document->slug;
+
+        return match (true) {
+            $report->visibility === 'public' && $document->visibility !== 'public' => 'Public reports can contain only public artifacts. Make “'.$name.'” public or remove it.',
+            $report->visibility === 'unlisted' && $document->visibility === 'private' => 'Unlisted reports cannot contain private artifacts. Share “'.$name.'” or remove it.',
+            $report->visibility === 'unlisted' && $document->visibility !== 'public' && ! $share => 'Allow report readers to access this unlisted artifact before publishing.',
+            default => null,
+        };
     }
 
     public function publish(Report $report, array $data = []): ReportVersion
@@ -142,11 +194,9 @@ class ReportPublisher
                 throw ValidationException::withMessages([$prefix.'.version_number' => 'That artifact version is unavailable.']);
             }
             $share = (bool) ($data['share_unlisted'] ?? false);
-            if ($publishing && $report->visibility === 'public' && $document->visibility !== 'public') {
-                throw ValidationException::withMessages([$prefix.'.document_id' => 'Public reports can contain only public artifacts. Make “'.($document->title ?? $document->slug).'” public or remove it.']);
-            }
-            if ($publishing && $report->visibility === 'unlisted' && $document->visibility !== 'public' && ! $share) {
-                throw ValidationException::withMessages([$prefix.'.share_unlisted' => 'Allow report readers to access this unlisted artifact before publishing.']);
+            if ($publishing && ($problem = self::shareProblem($report, $document, $share))) {
+                $field = $report->visibility === 'unlisted' && $document->visibility === 'unlisted' ? 'share_unlisted' : 'document_id';
+                throw ValidationException::withMessages([$prefix.'.'.$field => $problem]);
             }
             $output[] = ['id' => $data['id'], 'type' => 'artifact', 'document_id' => $document->id,
                 'version_number' => $pin ? $version->number : $number, 'caption' => $data['caption'] ?? null, 'share_unlisted' => $share]

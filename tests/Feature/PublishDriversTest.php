@@ -72,7 +72,7 @@ class PublishDriversTest extends TestCase
         $project = Project::factory()->create();
         $version = app(ArtifactPublisher::class)->publish($project, ['file' => UploadedFile::fake()->createWithContent('plot.svg', '<svg></svg>'), 'visibility' => 'private']);
         $this->get($version->document->publicUrl())->assertNotFound();
-        $this->get($version->rawUrl())->assertForbidden();
+        $this->get($version->rawUrl())->assertNotFound();
         $this->actingAs(User::factory()->create())->get($version->document->publicUrl())->assertNotFound();
         $this->actingAs($project->user)->get($version->document->publicUrl())->assertOk();
         $this->get($version->rawUrl())->assertOk();

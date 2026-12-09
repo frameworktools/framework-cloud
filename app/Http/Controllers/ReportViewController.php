@@ -76,6 +76,12 @@ class ReportViewController extends Controller
                 || ($report->visibility === 'unlisted' && $document->visibility === 'unlisted' && $block['share_unlisted']));
             $available = $artifactVersion !== null && $shared;
 
+            // An artifact the reader can't open keeps its title, kind, and caption from them
+            if (! $available && ! $owner) {
+                return ['artifact_title' => null, 'artifact_kind' => null, 'caption' => null, 'document' => null, 'available' => false,
+                    'url' => null, 'password_protected' => false, 'can_read' => false] + $block;
+            }
+
             return $block + ['artifact_title' => $block['artifact_title'] ?? ($document?->title ?? $document?->slug),
                 'artifact_kind' => $block['artifact_kind'] ?? $artifactVersion?->kind, 'document' => $available ? $document : null, 'available' => $available,
                 'url' => $available ? $artifactVersion->url() : null,

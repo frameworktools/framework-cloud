@@ -27,7 +27,9 @@ use App\Http\Controllers\GoController;
 use App\Http\Controllers\GuideController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\PublicBlueprintController;
+use App\Http\Controllers\PublicPieceController;
 use App\Http\Controllers\PublicProjectDownloadController;
+use App\Http\Controllers\PublicSkillController;
 use App\Http\Controllers\ReportViewController;
 use App\Http\Controllers\Settings\AccountController;
 use App\Http\Controllers\Settings\AuthorController;
@@ -110,6 +112,9 @@ Route::view('privacy', 'legal.privacy')->name('privacy');
 // their owner deletes them.
 // A public or unlisted blueprint's page
 Route::get('b/{key}', PublicBlueprintController::class)->where('key', '[A-Za-z0-9]{16}')->middleware('throttle:60,1')->name('blueprints.public');
+// A public or unlisted skill's page, and a structure's, package set's, or skill set's
+Route::get('s/{key}', PublicSkillController::class)->where('key', '[A-Za-z0-9]{16}')->middleware('throttle:60,1')->name('skills.public');
+Route::get('p/{key}', PublicPieceController::class)->where('key', '[A-Za-z0-9]{16}')->middleware('throttle:60,1')->name('pieces.public');
 // Short links for slides and projectors: framework.pub/go/{code}
 Route::get('go', [GoController::class, 'index'])->middleware('throttle:60,1')->name('go');
 Route::get('go/{code}/qr.{format}', [GoController::class, 'qr'])->where('code', '[A-Za-z0-9-]{1,80}')->whereIn('format', ['svg', 'png'])->middleware('throttle:120,1')->name('go.qr');
@@ -217,8 +222,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::delete('projects/{project}', [ProjectsController::class, 'destroy']);
     Route::put('projects/{project}/status', [ProjectsController::class, 'setStatus'])->whereNumber('project');
     // A thing's short link and QR code, for the share dialog in lists
-    Route::get('share/{type}/{id}', ShareController::class)->whereIn('type', ['artifact', 'report', 'collection', 'blueprint', 'project'])->whereNumber('id');
-    Route::post('share/{type}/{id}', [ShareController::class, 'open'])->whereIn('type', ['artifact', 'report', 'collection', 'blueprint', 'project'])->whereNumber('id')->middleware('throttle:30,1');
+    Route::get('share/{type}/{id}', ShareController::class)->whereIn('type', ['artifact', 'report', 'collection', 'blueprint', 'skill', 'piece', 'project'])->whereNumber('id');
+    Route::post('share/{type}/{id}', [ShareController::class, 'open'])->whereIn('type', ['artifact', 'report', 'collection', 'blueprint', 'skill', 'piece', 'project'])->whereNumber('id')->middleware('throttle:30,1');
     Route::put('projects/{project}/public-download', [ProjectsController::class, 'setPublicDownload'])->whereNumber('project');
     Route::post('projects/{project}/scaffold', [ProjectsController::class, 'scaffold'])->whereNumber('project')->middleware('throttle:10,1');
     Route::post('projects/{project}/github/update', [ProjectsController::class, 'updateGitHub'])->whereNumber('project')->middleware('throttle:10,1');

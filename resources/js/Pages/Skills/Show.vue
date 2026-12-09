@@ -5,6 +5,7 @@ import { ArrowLeftIcon, CheckIcon, ClipboardDocumentIcon } from '@heroicons/vue/
 import AppLayout from '@/Layouts/AppLayout.vue';
 import UiBadge from '@/Components/UiBadge.vue';
 import UiButton from '@/Components/UiButton.vue';
+import ShareQr from '@/Components/ShareQr.vue';
 import { languageNames, languageScope } from '@/library.js';
 
 // A skill read in full, as a project in the chosen language gets it
@@ -15,12 +16,15 @@ const props = defineProps({
     html: String, // the rendered instructions, without the frontmatter
     source: String, // SKILL.md as delivered
     from: String, // the catalog to go back to
+    share: { type: Object, default: null }, // link and QR code; null while private
+    link_key: { type: String, default: null }, // an unlisted skill opened by its link keeps the key
 });
 
 const view = ref('read');
 const back = computed(() => `/${props.from}?language=${props.language}`);
 const backLabel = computed(() => (props.from === 'skill-sets' ? 'Skill sets' : 'Skills'));
-const switchTo = (language) => router.get(`/skills/${props.skill.id}`, { language, from: props.from }, { preserveScroll: true, preserveState: true, replace: true });
+const keyed = computed(() => (props.link_key ? { key: props.link_key } : {}));
+const switchTo = (language) => router.get(`/skills/${props.skill.id}`, { language, from: props.from, ...keyed.value }, { preserveScroll: true, preserveState: true, replace: true });
 
 const copied = ref(false);
 const copy = async () => {
@@ -33,7 +37,7 @@ const copy = async () => {
         view.value = 'source';
     }
 };
-const fork = () => router.post(`/skills/${props.skill.id}/fork`);
+const fork = () => router.post(`/skills/${props.skill.id}/fork`, keyed.value);
 
 const pill = (on) => on
     ? 'bg-white text-slate-900 shadow-sm ring-1 ring-slate-200 dark:bg-slate-800 dark:text-white dark:ring-slate-700'
@@ -58,6 +62,7 @@ const pill = (on) => on
                     </div>
                 </div>
                 <div class="flex shrink-0 gap-2">
+                    <UiButton v-if="skill.public_url" :href="skill.public_url" size="sm" variant="ghost">Public page</UiButton>
                     <Link v-if="skill.editable" :href="`/skills/${skill.id}/edit`"><UiButton size="sm" variant="outline">Edit</UiButton></Link>
                     <UiButton v-else size="sm" variant="outline" @click="fork">Copy and edit</UiButton>
                 </div>
@@ -92,6 +97,8 @@ const pill = (on) => on
                 <article class="skill-prose" v-html="html" />
             </template>
             <pre v-else class="max-w-[90ch] overflow-x-auto whitespace-pre-wrap break-words rounded-lg bg-slate-50 p-4 font-mono text-[0.8125rem] leading-relaxed text-slate-800 ring-1 ring-slate-200 dark:bg-slate-900 dark:text-slate-200 dark:ring-slate-800">{{ source }}</pre>
+
+            <ShareQr :share="share" :unavailable="skill.editable && !skill.is_system ? 'It\'s private, so it has no QR code or public page. Make it unlisted or public in Edit.' : null" />
 
             <footer class="flex flex-wrap gap-x-3 gap-y-1 border-t border-slate-200 pt-3 text-xs text-slate-500 dark:text-slate-400 dark:border-slate-800">
                 <span class="font-mono">{{ skill.handle }} v{{ skill.version }}</span>

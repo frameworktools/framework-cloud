@@ -18,13 +18,16 @@ use Throwable;
  * GET /downloads/{key}: a project as a zip for anyone with the link, such
  * as students in a course. The owner turns the link on and off; sensitive
  * projects never get one. A build is kept for a few minutes, so a class
- * downloading at once builds it once.
+ * downloading at once builds it once. A project that turns sensitive
+ * without a public repository, or gets a private one, loses its link.
  */
 class PublicProjectDownloadController extends Controller
 {
     public function __invoke(string $key, ProjectZip $zips): BinaryFileResponse|RedirectResponse
     {
         $project = Project::where('public_download_key', $key)->firstOrFail();
+        // A project that turned sensitive or private since the link was made shares nothing
+        abort_if($project->publicDownloadProblem() !== null, 404);
         Project::whereKey($project->id)->toBase()->increment('public_downloads');
 
         // With the content Worker, the zip is kept in the bucket and the Worker sends it

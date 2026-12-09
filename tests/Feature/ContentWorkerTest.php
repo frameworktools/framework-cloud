@@ -105,7 +105,7 @@ class ContentWorkerTest extends TestCase
         $version = $this->publish('private');
 
         $this->get('https://app.example.test/d/'.$version->document->key)->assertNotFound();
-        $this->get('https://app.example.test/d/'.$version->document->key.'/download')->assertForbidden();
+        $this->get('https://app.example.test/d/'.$version->document->key.'/download')->assertNotFound();
     }
 
     public function test_files_on_another_disk_are_still_served_by_the_app(): void

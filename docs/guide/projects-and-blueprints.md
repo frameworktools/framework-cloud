@@ -80,8 +80,10 @@ Select **Copy and edit** on any blueprint, structure, package set, skill set, or
 Each item supports three visibility levels:
 
 - **Private.** Visible only to your account.
-- **Unlisted.** Accessible and copyable by direct link and omitted from public listings.
+- **Unlisted.** Opens and copies only by its link. It stays out of listings, and its numbered address opens only for you.
 - **Public.** Listed for everyone on the server to view, use, and copy.
+
+Public and unlisted items each have a public page that anyone with the link can open: `/b/` for blueprints, `/s/` for skills, and `/p/` for structures, package sets, and skill sets. Select **Share** in an item's menu for its link and QR code. Select **Public page** to open the page. Public items also get a short `/go/` link.
 
 Skills can also be imported from a GitHub repository and published back to GitHub. Imported skills start private and record their upstream repository.
 

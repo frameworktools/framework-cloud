@@ -4,6 +4,7 @@ import { selectClass } from '@/ui.js';
 import SkillCategories from '@/Components/SkillCategories.vue';
 import { categoryCounts } from '@/skill-catalog.js';
 import RowMenu from '@/Components/RowMenu.vue';
+import ShareDialog from '@/Components/ShareDialog.vue';
 import { ask } from '@/confirm.js';
 import { computed, reactive, ref, watch } from 'vue';
 import { router, usePage } from '@inertiajs/vue3';
@@ -54,8 +55,13 @@ const removeItem = async (item) => {
 };
 const menuFor = (item) => [
     item.editable && !item.is_system ? { label: 'Edit', href: `/skill-sets/${item.id}/edit?language=${language.value}` } : { label: 'Copy and edit', onSelect: () => fork(item.id) },
-    ...(item.editable && !item.is_system ? [{ label: 'Copy and edit', onSelect: () => fork(item.id) }, { divider: true }, { label: 'Delete', danger: true, onSelect: () => removeItem(item) }] : []),
+    ...(item.editable && !item.is_system ? [{ label: 'Copy and edit', onSelect: () => fork(item.id) }] : []),
+    ...(item.public_url || (item.editable && !item.is_system) ? [{ divider: true }] : []),
+    ...(item.public_url ? [{ label: 'Public page', href: item.public_url, external: true }] : []),
+    ...(item.editable && !item.is_system ? [{ label: 'Share', onSelect: () => { shareTarget.value = { type: 'piece', id: item.id, title: item.name, settings: `/skill-sets/${item.id}/edit` }; } }] : []),
+    ...(item.editable && !item.is_system ? [{ divider: true }, { label: 'Delete', danger: true, onSelect: () => removeItem(item) }] : []),
 ];
+const shareTarget = ref(null);
 </script>
 
 <template>
@@ -131,6 +137,7 @@ const menuFor = (item) => [
                     </div>
                 </div>
             </section>
+            <ShareDialog :target="shareTarget" @close="shareTarget = null" />
         </div>
     </AppLayout>
 </template>

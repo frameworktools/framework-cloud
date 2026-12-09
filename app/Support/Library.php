@@ -79,6 +79,8 @@ class Library
             'language' => $facet->language,
             'requires' => $facet->requires,
             'visibility' => $facet->visibility,
+            // Public and unlisted structures and sets have a page anyone can open
+            'public_url' => $facet->publicUrl(),
             'is_system' => $facet->isSystem(),
             'owner' => self::owner($facet),
             'editable' => $facet->isEditableBy($user),
@@ -132,7 +134,7 @@ class Library
     {
         $source = $skill->forked_from_id ? SkillVersion::find($skill->forked_from_id) : null;
         $parent = $source?->skill()->withTrashed()->first();
-        $lineage = $parent && ! $parent->trashed() && $parent->isVisibleTo($user)
+        $lineage = $parent && ! $parent->trashed() && $parent->isListedFor($user)
             ? ['id' => $parent->id, 'name' => $parent->name, 'version' => $source->version] : null;
 
         return [
@@ -151,6 +153,8 @@ class Library
             // A language with its own text has its own description
             'descriptions' => (object) $skill->descriptions(),
             'visibility' => $skill->visibility,
+            // Public and unlisted skills have a page anyone can open
+            'public_url' => $skill->publicUrl(),
             'is_system' => $skill->isSystem(),
             'owner' => self::owner($skill),
             'editable' => $skill->isEditableBy($user),

@@ -12,7 +12,8 @@ class BlueprintsController extends Controller
 {
     /**
      * GET /api/v1/blueprints, with a user token: the blueprints this user can
-     * make projects from (Framework's, their own, and ones shared with them).
+     * make projects from: Framework's, their own, and public ones. Unlisted
+     * ones stay out, though their handles still resolve.
      * fw blueprints list prints these.
      */
     public function __invoke(Request $request): JsonResponse
@@ -21,7 +22,7 @@ class BlueprintsController extends Controller
 
         abort_unless($user instanceof User, 403, 'This endpoint requires a user token.');
 
-        $blueprints = Blueprint::visibleTo($user)
+        $blueprints = Blueprint::listedFor($user)
             ->with('owner', 'latestVersion.base.facet', 'latestVersion.facetVersions.facet')
             ->whereHas('latestVersion')
             ->orderBy('position')->orderBy('name')

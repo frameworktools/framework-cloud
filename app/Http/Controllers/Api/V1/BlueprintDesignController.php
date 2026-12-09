@@ -96,7 +96,8 @@ class BlueprintDesignController extends Controller
             'visibility' => $blueprint->visibility,
             'version' => $blueprint->latestVersion?->version,
             'editable' => $blueprint->user_id === $user->id,
-            'url' => route('blueprints.show', $blueprint),
+            // Another account's unlisted blueprint opens in the app only with its link key
+            'url' => $blueprint->appUrl(),
             // Anyone can open it; null while the blueprint is private
             'public_url' => $blueprint->publicUrl(),
             // Short link and QR code (SVG, PNG) for slides; null while private

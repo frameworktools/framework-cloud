@@ -80,10 +80,14 @@ class ReportsController extends Controller
         $project = $this->project($request, $slug);
         $report = $this->report($project, $report);
         $publisher = app(ReportPublisher::class);
-        $publisher->saveDraft($report, Arr::except($this->input($request, $project), ['publish']));
+        $input = Arr::except($this->input($request, $project), ['publish']);
         if ($request->boolean('publish')) {
             $this->mayPublish($project);
-            $publisher->publish($report);
+            // A new visibility is checked against the version being published, not the last one
+            $publisher->saveDraft($report, Arr::except($input, ['visibility']));
+            $publisher->publish($report, Arr::only($input, ['visibility']));
+        } else {
+            $publisher->saveDraft($report, $input);
         }
 
         return response()->json($this->detail($report->refresh()));

@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Support\Docs\Markdown;
 use App\Support\Library;
 use App\Support\ProjectDefaults;
+use App\Support\Share;
 use App\Support\SkillTags;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -49,7 +50,7 @@ class SkillsController extends Controller
     public function show(Request $request, Skill $skill): Response
     {
         $user = $request->user();
-        abort_unless($skill->isVisibleTo($user), 404);
+        abort_unless($skill->isOpenTo($user, $request->query('key')), 404);
         $skill->load('owner', 'latestVersion');
 
         $languages = $skill->language ?: ['r', 'python', 'stata'];
@@ -67,6 +68,9 @@ class SkillsController extends Controller
             'html' => Markdown::render($body)['html'],
             'source' => $source,
             'from' => in_array($request->query('from'), ['skills', 'skill-sets'], true) ? $request->query('from') : 'skills',
+            'share' => Share::for($skill),
+            // An unlisted skill opened by its link keeps the key for Copy and edit
+            'link_key' => $skill->isListedFor($user) ? null : $request->query('key'),
         ]);
     }
 
@@ -102,12 +106,13 @@ class SkillsController extends Controller
         return to_route('skills.edit', $skill)->with('status', 'skill-saved');
     }
 
-    /** Owners get the editor; anyone else who can see a skill reads it. */
+    /** Owners get the editor; anyone else who can open a skill reads it. */
     public function edit(Request $request, Skill $skill): Response|RedirectResponse
     {
-        abort_unless($skill->isVisibleTo($request->user()), 404);
+        $key = $request->query('key');
+        abort_unless($skill->isOpenTo($request->user(), $key), 404);
         if (! $skill->isEditableBy($request->user())) {
-            return to_route('skills.show', $skill);
+            return to_route('skills.show', ['skill' => $skill] + ($skill->isListedFor($request->user()) ? [] : ['key' => $key]));
         }
 
         return Inertia::render('Skills/Edit', [
@@ -153,7 +158,7 @@ class SkillsController extends Controller
     public function fork(Request $request, Skill $skill): RedirectResponse
     {
         $user = $request->user();
-        abort_unless($skill->isVisibleTo($user), 404);
+        abort_unless($skill->isOpenTo($user, $request->input('key')), 404);
 
         if (Skill::where('user_id', $user->id)->where('key', $skill->key)->exists()) {
             return back()->withErrors(['skill' => "You already have a skill named {$skill->key}."]);

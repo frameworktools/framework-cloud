@@ -8,7 +8,7 @@
             preg_match('/<h[23]\b[^>]*>(.*?)<\/h[23]>/is', \App\Support\ReportText::html($block), $heading);
             $label = isset($heading[1]) ? html_entity_decode(strip_tags($heading[1]), ENT_QUOTES | ENT_HTML5, 'UTF-8') : 'Section '.($index + 1);
         } else {
-            $label = $block['artifact_title'] ?? $block['document']?->title ?? 'Artifact '.($index + 1);
+            $label = ($block['available'] ?? false) ? ($block['artifact_title'] ?? $block['document']?->title ?? 'Artifact '.($index + 1)) : 'Artifact unavailable';
         }
         $sections[] = ['anchor' => 'section-'.($index + 1), 'label' => trim($label) !== '' ? $label : 'Section '.($index + 1)];
     }
@@ -141,7 +141,7 @@
                             @else
                                 <div class="px-6 py-10 text-center"><p class="text-sm leading-relaxed text-slate-500">The artifact or the version included in this report is no longer available. The report does not substitute a newer version.</p></div>
                             @endif
-                            @if (!empty($block['caption']))<figcaption class="border-t border-slate-100 bg-slate-50/70 px-5 py-4 text-sm leading-relaxed text-slate-600 dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-300">{{ $block['caption'] }}</figcaption>@endif
+                            @if ($available && !empty($block['caption']))<figcaption class="border-t border-slate-100 bg-slate-50/70 px-5 py-4 text-sm leading-relaxed text-slate-600 dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-300">{{ $block['caption'] }}</figcaption>@endif
                         </figure>
                     @endif
                 </section>

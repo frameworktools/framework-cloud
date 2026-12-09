@@ -159,7 +159,8 @@ class FacetsController extends Controller
     public function fork(Request $request, Facet $facet, string $kind): RedirectResponse
     {
         $user = $request->user();
-        abort_unless($facet->kind === $kind && $facet->isVisibleTo($user), 404);
+        // An unlisted piece copies by its link key, never its id alone
+        abort_unless($facet->kind === $kind && $facet->isOpenTo($user, $request->input('key')), 404);
 
         $source = $facet->latestVersion;
         $copy = Facet::create([
@@ -405,7 +406,7 @@ class FacetsController extends Controller
         if (! empty($skill['skill_id'])) {
             $library = Skill::with('latestVersion')->find($skill['skill_id']);
 
-            if (! $library || ! $library->isVisibleTo($request->user())) {
+            if (! $library || ! $library->isListedFor($request->user())) {
                 throw ValidationException::withMessages(['skills' => "Skill \"{$skill['name']}\" is not available."]);
             }
 

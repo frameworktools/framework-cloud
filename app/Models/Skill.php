@@ -51,6 +51,39 @@ class Skill extends Model
 
     protected $appends = ['handle'];
 
+    // The link key opens an unlisted skill, so it leaves only through publicUrl()
+    protected $hidden = ['public_key'];
+
+    /** Whether anyone may open its public page: Framework's own, and public or unlisted ones. */
+    public function isPublic(): bool
+    {
+        return $this->isSystem() || in_array($this->visibility, ['public', 'unlisted'], true);
+    }
+
+    /** Its public page. Null while private. */
+    public function publicUrl(): ?string
+    {
+        if (! $this->isPublic()) {
+            return null;
+        }
+
+        return route('skills.public', $this->linkKey());
+    }
+
+    /** Where a short link to it goes. */
+    public function shareUrl(): ?string
+    {
+        return $this->publicUrl();
+    }
+
+    /** Its page in the app. An unlisted skill's carries its link key, since ids are sequential. */
+    public function appUrl(): string
+    {
+        $unlisted = $this->visibility === 'unlisted' && ! $this->isSystem();
+
+        return route('skills.show', ['skill' => $this->id] + ($unlisted && $this->publicUrl() ? ['key' => $this->public_key] : []));
+    }
+
     protected function versionModel(): string
     {
         return SkillVersion::class;

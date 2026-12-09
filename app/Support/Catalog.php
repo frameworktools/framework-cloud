@@ -23,10 +23,10 @@ class Catalog
     /** @return array<string, list<array<string, mixed>>> */
     public static function for(User $user): array
     {
-        $pieces = Facet::visibleTo($user)->whereIn('kind', ['structure', 'tool', 'package_set', 'skill_set'])
+        $pieces = Facet::listedFor($user)->whereIn('kind', ['structure', 'tool', 'package_set', 'skill_set'])
             ->with('owner', 'latestVersion')
             ->orderByRaw('user_id is not null')->orderBy('position')->orderBy('name')->get();
-        $skills = Skill::visibleTo($user)->with('owner', 'latestVersion', 'tags')->orderByRaw('user_id is not null')->orderBy('position')->orderBy('name')->get();
+        $skills = Skill::listedFor($user)->with('owner', 'latestVersion', 'tags')->orderByRaw('user_id is not null')->orderBy('position')->orderBy('name')->get();
         $themes = $skills->mapWithKeys(fn (Skill $skill) => [$skill->key => array_values(array_intersect($skill->tags->pluck('key')->all(), array_keys(SkillTags::CATEGORIES)))]);
 
         $piece = fn (Facet $f) => [
@@ -123,7 +123,7 @@ class Catalog
 
     public static function packageOptions(User $user, string $language): array
     {
-        $pieces = Facet::visibleTo($user)->where('kind', 'package_set')->with('owner', 'latestVersion')
+        $pieces = Facet::listedFor($user)->where('kind', 'package_set')->with('owner', 'latestVersion')
             ->orderByRaw('user_id is not null')->orderBy('position')->get();
 
         return collect(self::packagesFrom($pieces))->where('language', $language)->keyBy('key')->all();

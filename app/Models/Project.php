@@ -84,6 +84,12 @@ class Project extends Model
             Document::withTrashed()->where('project_id', $project->id)->get()->each->forceDelete();
             $project->tokens()->delete();
         });
+        // A project that turns sensitive, or gets a private repository, loses its public download link
+        static::saved(function (Project $project) {
+            if ($project->public_download_key && $project->wasChanged(self::PUBLIC_DOWNLOAD_INPUTS) && $project->publicDownloadProblem()) {
+                $project->setPublicDownload(false);
+            }
+        });
     }
 
     protected function casts(): array
@@ -148,17 +154,30 @@ class Project extends Model
 
             return;
         }
-        // A sensitive project may share only a public repository, which is
-        // public already; its private/ folders never reach the zip
-        if (! ($this->github_repo && ! $this->github_private) && ProjectLayers::isSensitive(ProjectLayers::for($this)['layers'] ?? [])) {
-            throw ValidationException::withMessages(['public_download' => 'This project handles restricted data. It can have a public download link only through a public GitHub repository.']);
-        }
-        if ($this->github_repo && $this->github_private) {
-            throw ValidationException::withMessages(['public_download' => 'The project\'s repository is private. Make it public first.']);
+        if ($problem = $this->publicDownloadProblem()) {
+            throw ValidationException::withMessages(['public_download' => $problem]);
         }
 
         $this->public_download_key ??= Str::random(32);
         $this->save();
+    }
+
+    /** Columns whose change can end a public download: the repository and what makes a project sensitive. */
+    private const PUBLIC_DOWNLOAD_INPUTS = ['github_repo', 'github_private', 'resolved', 'composition', 'choices', 'blueprint_version_id', 'language'];
+
+    /** Why the project can't have a public download link, or null when it can. */
+    public function publicDownloadProblem(): ?string
+    {
+        // A sensitive project may share only a public repository, which is
+        // public already; its private/ folders never reach the zip
+        if (! ($this->github_repo && ! $this->github_private) && ProjectLayers::isSensitive(ProjectLayers::for($this)['layers'] ?? [])) {
+            return 'This project handles restricted data. It can have a public download link only through a public GitHub repository.';
+        }
+        if ($this->github_repo && $this->github_private) {
+            return 'The project\'s repository is private. Make it public first.';
+        }
+
+        return null;
     }
 
     /** Where the content Worker's bucket keeps a public download's zips, one per commit. */

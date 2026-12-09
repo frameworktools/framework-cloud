@@ -5,9 +5,11 @@ namespace App\Support;
 use App\Models\Blueprint;
 use App\Models\Collection;
 use App\Models\Document;
+use App\Models\Facet;
 use App\Models\Project;
 use App\Models\Report;
 use App\Models\ShortLink;
+use App\Models\Skill;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
@@ -15,8 +17,9 @@ use Illuminate\Support\Str;
 /**
  * How anything people can share is shared: its link and its QR code, as SVG
  * or PNG, to copy or download into slides. Artifacts, reports, and
- * collections that aren't private; public and unlisted blueprints; and
- * projects with a public download link. Private things get nothing.
+ * collections that aren't private; public and unlisted blueprints, skills,
+ * structures, package sets, and skill sets; and projects with a public
+ * download link. Private things get nothing.
  *
  * Only public things get a short link (framework.pub/go/abcd). A short code
  * is four characters, which anyone can guess; an unlisted thing is open to
@@ -28,7 +31,7 @@ class Share
     {
         return match (true) {
             $model instanceof Document, $model instanceof Report, $model instanceof Collection => $model->visibility !== 'private',
-            $model instanceof Blueprint => $model->isPublic(),
+            $model instanceof Blueprint, $model instanceof Skill, $model instanceof Facet => $model->isPublic(),
             $model instanceof Project => filled($model->public_download_key),
             default => false,
         };
@@ -39,7 +42,7 @@ class Share
     {
         return match (true) {
             $model instanceof Document, $model instanceof Report, $model instanceof Collection => $model->visibility === 'public',
-            $model instanceof Blueprint => $model->isSystem() || $model->visibility === 'public',
+            $model instanceof Blueprint, $model instanceof Skill, $model instanceof Facet => $model->isSystem() || $model->visibility === 'public',
             default => false,
         };
     }
