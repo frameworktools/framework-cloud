@@ -166,6 +166,12 @@ class Catalog
     {
         $version->loadMissing('base.facet.owner', 'facetVersions.facet.owner', 'blueprint');
         $layer = $version->layer ?? [];
+        // Choices start blueprints and projects the person owns, so another
+        // owner's blueprint leaves out the files their content can't write
+        $owner = $version->blueprint?->user_id;
+        if ($owner !== null && $owner !== $user->id) {
+            $layer = Trust::withoutBlockedFiles($layer);
+        }
         $pieces = $version->facetVersions;
         $handles = fn (string $kind) => $pieces->filter(fn ($v) => $v->facet->kind === $kind)->map(fn ($v) => $v->facet->handle)->values()->all();
         $structureLayer = $version->base->layer ?? [];

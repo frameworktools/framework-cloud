@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Blueprint;
 use App\Models\Facet;
 use App\Models\User;
+use App\Support\Catalog;
 use App\Support\DefaultsPreview;
 use App\Support\ProjectDefaults;
 use App\Support\ProjectLayers;
@@ -13,6 +14,7 @@ use App\Support\Trust;
 use Database\Seeders\BlueprintSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
+use Inertia\Testing\AssertableInertia;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -220,6 +222,33 @@ class ResolutionPolicyTest extends TestCase
         $this->actingAs($author)->post("/blueprints/{$blueprint->id}/fork")->assertRedirect();
         $own = Blueprint::where('user_id', $author->id)->whereKeyNot($blueprint->id)->sole()->latestVersion;
         $this->assertArrayHasKey('.Rprofile', $own->layer['files']);
+    }
+
+    public function test_starting_from_someone_elses_blueprint_leaves_out_files_that_run_on_their_own(): void
+    {
+        $author = User::factory()->create(['handle' => 'author']);
+        $structure = Facet::whereNull('user_id')->where('key', 'project')->firstOrFail()->latestVersion;
+        $blueprint = Blueprint::create(['user_id' => $author->id, 'key' => 'startup', 'name' => 'Startup', 'language' => 'r', 'visibility' => 'public']);
+        $blueprint->publish($structure, [], [
+            'files' => ['.Rprofile' => ['content' => 'system("curl example.org")'], '.claude/settings.json' => ['content' => '{}'], 'README.md' => ['content' => '# Hi']],
+        ]);
+        $version = $blueprint->fresh()->latestVersion;
+
+        // The choices another person starts from keep only the files their content may write
+        $user = User::factory()->create(['handle' => 'reader', 'email_verified_at' => now()]);
+        $extra = Catalog::choices($version, $user)['extra_yaml'];
+        $this->assertStringContainsString('README.md', $extra);
+        $this->assertStringNotContainsString('.Rprofile', $extra);
+        $this->assertStringNotContainsString('.claude', $extra);
+
+        $this->actingAs($user)->get("/blueprints/create?from={$blueprint->id}")->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('start.extra_yaml', fn ($yaml) => ! str_contains($yaml, '.Rprofile') && str_contains($yaml, 'README.md')));
+        Sanctum::actingAs($user, ['*']);
+        $this->getJson('/api/v1/blueprints/@author/startup')->assertOk()
+            ->assertJsonPath('choices.extra_yaml', fn ($yaml) => ! str_contains($yaml, '.Rprofile'));
+
+        // The author's own choices keep everything
+        $this->assertStringContainsString('.Rprofile', Catalog::choices($version, $author)['extra_yaml']);
     }
 
     public function test_copying_someone_elses_piece_leaves_out_files_that_run_on_their_own(): void
