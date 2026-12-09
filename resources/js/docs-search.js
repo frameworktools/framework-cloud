@@ -18,6 +18,8 @@ function setUp(dialog) {
     let data = null;
     let index = null;
     let loading = null;
+    // The index failed to load; the message stays until a later try loads it
+    let failed = false;
     let scope = 'all';
     let results = [];
     let selected = 0;
@@ -27,6 +29,7 @@ function setUp(dialog) {
     const load = () => loading ??= fetch(dialog.dataset.index, { headers: { Accept: 'application/json' } })
         .then((response) => (response.ok ? response.json() : Promise.reject(new Error(response.statusText))))
         .then((json) => {
+            failed = false;
             data = json;
             index = new MiniSearch({
                 fields: ['title', 'keywords', 'text', 'group', 'body'],
@@ -48,6 +51,7 @@ function setUp(dialog) {
         })
         .catch(() => {
             loading = null;
+            failed = true;
             status.textContent = 'Search could not load. Try again.';
         });
 
@@ -125,7 +129,7 @@ function setUp(dialog) {
         const query = input.value.trim();
         list.replaceChildren();
         status.hidden = results.length > 0;
-        status.textContent = query && index ? `Nothing matches “${query}”.` : intro;
+        status.textContent = !index && failed ? 'Search could not load. Try again.' : query && index ? `Nothing matches “${query}”.` : intro;
         input.setAttribute('aria-expanded', String(results.length > 0));
 
         results.forEach((result, i) => {

@@ -101,6 +101,11 @@ class BlueprintCatalogTest extends TestCase
         $this->assertSame('framework/project', ProjectDefaults::blueprint($user->fresh(), 'r')->handle);
         $doc = $user->fresh()->globalSettings()->document;
         $this->assertSame('project', $doc['defaults']['project_type']);
+        // The list marks each language's own default
+        $this->actingAs($user)->get('/blueprints')->assertInertia(fn ($page) => $page
+            ->where('default_blueprint', 'framework/project')
+            ->where('default_blueprints.python', 'framework/project_sensitive')
+            ->where('default_blueprints.r', 'framework/project'));
 
         // Only supported combinations
         $this->actingAs($user)->post("/blueprints/{$this->system('course')->id}/default", ['language' => 'r', 'workflow' => 'jupyter'])->assertSessionHasErrors('workflow');

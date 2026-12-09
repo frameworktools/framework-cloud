@@ -92,7 +92,7 @@ class ResearchWorkspaceTest extends TestCase
         $this->actingAs($user)->get('/projects')->assertInertia(fn (Assert $page) => $page
             ->component('Projects')->has('projects', 1)->where('projects.0.slug', $project->slug)
             ->has('recentArtifacts', 1)->where('recentArtifacts.0.id', $items['artifact']->id)
-            ->where('recentArtifacts.0.project.id', $project->id)->where('recentArtifacts.0.kind', 'image')
+            ->where('recentArtifacts.0.project.id', $project->id)->where('recentArtifacts.0.project.is_home', false)->where('recentArtifacts.0.kind', 'image')
             ->where('recentArtifacts.0.visibility', 'unlisted')->where('recentArtifacts.0.password_protected', true)
             ->where('recentArtifacts.0.version_count', 1)->where('recentArtifacts.0.management_url', '/artifacts/'.$items['artifact']->id)
             ->missing('recentArtifacts.0.password_hash')

@@ -113,7 +113,8 @@ const previewEntries = computed(() => [
     ...form.files.filter((file) => file.path).map((file) => ({ path: file.path, type: 'file' })),
 ]);
 const items = computed(() => paged.value ? tabs.value.map(([key, label]) => ({
-    label, href: `${page.url.split('?')[0]}?tab=${key}`, current: activeTab.value === key, preserveState: true, preserveScroll: false,
+    // Tabs replace the history entry: Back would open an earlier entry fresh and drop unsaved edits
+    label, href: `${page.url.split('?')[0]}?tab=${key}`, current: activeTab.value === key, preserveState: true, preserveScroll: false, replace: true,
 })) : [
     { label: 'Details', anchor: 'details' },
     ...(isStructure.value ? [

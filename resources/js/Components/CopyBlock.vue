@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue';
 import { CheckIcon, ClipboardDocumentIcon } from '@heroicons/vue/24/outline';
 import { highlight } from '@/highlight.js';
+import { copyText } from '@/clipboard.js';
 
 // A value or command to paste, with a Copy button. "value" sits on a light
 // tint (tokens, keys); "command" is code on the dark command surface and may
@@ -16,7 +17,7 @@ const props = defineProps({
 const html = computed(() => (props.kind === 'command' ? highlight(props.value, props.language) : null));
 const copied = ref(false);
 async function copy() {
-    await navigator.clipboard?.writeText(props.value);
+    if (!await copyText(props.value)) return;
     copied.value = true;
     setTimeout(() => (copied.value = false), 1500);
 }

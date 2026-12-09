@@ -10,6 +10,7 @@ import AppLayout from '@/Layouts/AppLayout.vue';
 import UiBreadcrumbs from '@/Components/UiBreadcrumbs.vue';
 import UiButton from '@/Components/UiButton.vue';
 import UiInput from '@/Components/UiInput.vue';
+import { copyText } from '@/clipboard.js';
 import UiTextarea from '@/Components/UiTextarea.vue';
 import UiSwitch from '@/Components/UiSwitch.vue';
 import UiSelect from '@/Components/UiSelect.vue';
@@ -70,7 +71,7 @@ const openEmbed = () => { shareTarget.value = { type: 'artifact', id: props.arti
 
 const copied = ref(null);
 async function copy(key, url) {
-    await navigator.clipboard?.writeText(url);
+    if (!await copyText(url)) return;
     copied.value = key;
     setTimeout(() => { copied.value = null; }, 1500);
 }

@@ -1,6 +1,6 @@
 <script setup>
 import { ask } from '@/confirm.js';
-import { computed } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { ChevronRightIcon, InformationCircleIcon, XMarkIcon } from '@heroicons/vue/20/solid';
 import PackageNameInput from '@/Components/PackageNameInput.vue';
 import UiButton from '@/Components/UiButton.vue';
@@ -29,13 +29,20 @@ const sources = computed(() => ({
 
 // New packages are installed but not attached until the person turns it on
 const blank = () => ({ name: '', source: stata.value ? 'ssc' : r.value ? 'cran' : 'pypi', auto_attach: false, version: null, repo: null, ref: null, url: null });
+// Each row keeps its own key, so removing one leaves the others' search results and focus where they are
+let nextKey = 0;
+const keys = ref(rows.value.map(() => nextKey++));
+const renumber = () => { keys.value = rows.value.map(() => nextKey++); };
+watch(() => rows.value.length, (length) => { if (keys.value.length !== length) renumber(); });
 const update = (i, patch) => {
     rows.value = rows.value.map((row, j) => (j === i ? { ...row, ...patch } : row));
 };
 const remove = (i) => {
+    keys.value = keys.value.filter((_, j) => j !== i);
     rows.value = rows.value.filter((_, j) => j !== i);
 };
 const add = () => {
+    keys.value = [...keys.value, nextKey++];
     rows.value = [...rows.value, blank()];
 };
 // A GitHub package is written owner/repo; its name is the repository's
@@ -52,11 +59,13 @@ const stataDetail = (row) => ({
 const missing = (preset) => preset.packages.filter((p) => !rows.value.some((row) => row.name.toLowerCase() === p.name.toLowerCase()));
 const load = (preset) => {
     rows.value = [...rows.value.filter((row) => row.name), ...missing(preset).map((p) => ({ ...blank(), ...p }))];
+    renumber();
 };
 // Replacing drops the list for the set's packages, so it asks first
 const replace = async (preset) => {
     if (await ask(`Replace your ${rows.value.filter((r) => r.name).length} packages with the ${preset.packages.length} in ${preset.name}?`)) {
         rows.value = preset.packages.map((p) => ({ ...blank(), ...p }));
+        renumber();
     }
 };
 
@@ -109,7 +118,7 @@ const field = 'w-full rounded-md border border-slate-300 bg-white px-3 py-2 text
                 <span v-else-if="stata">Tag or address</span>
                 <span v-else>Version</span><span class="sr-only">Remove</span>
             </div>
-            <div v-for="(row, i) in rows" :key="i" class="grid items-center gap-3 py-3 sm:grid-cols-[minmax(0,1fr)_9rem_9rem_2rem]">
+            <div v-for="(row, i) in rows" :key="keys[i] ?? `row-${i}`" class="grid items-center gap-3 py-3 sm:grid-cols-[minmax(0,1fr)_9rem_9rem_2rem]">
                 <input
                     v-if="stata && row.source !== 'github'" :value="row.name" type="text" :placeholder="row.source === 'ssc' ? 'Name on SSC' : 'Package name'" spellcheck="false" aria-label="Package name"
                     :class="[field, 'font-mono']" @input="update(i, { name: $event.target.value.trim() })"

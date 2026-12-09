@@ -85,14 +85,14 @@ class ProjectsController extends Controller
                     'management_url' => '/artifacts/'.$document->id,
                     'password_protected' => $document->isPasswordProtected(),
                     'version_count' => max(1, $document->versions_count),
-                    'project' => $document->project->only('id', 'name', 'slug'),
+                    'project' => $document->project->only('id', 'name', 'slug', 'is_home'),
                 ]),
             'recentCollections' => Collection::whereIn('project_id', $projectIds)->with('project')->withCount('items')
                 ->latest('updated_at')->orderByDesc('id')->limit(4)->get()->map(fn ($collection) => [
                     ...$collection->only('id', 'title', 'description', 'visibility', 'updated_at'),
                     'url' => $collection->shareUrl(), 'management_url' => '/collections/'.$collection->id.'/edit',
                     'password_protected' => filled($collection->password_hash), 'item_count' => $collection->items_count,
-                    'project' => $collection->project->only('id', 'name', 'slug'),
+                    'project' => $collection->project->only('id', 'name', 'slug', 'is_home'),
                 ]),
             'recentReports' => Report::whereIn('project_id', $projectIds)->with('project')->withCount('versions')
                 ->latest('updated_at')->orderByDesc('id')->limit(4)->get()->map(fn ($report) => [
@@ -100,7 +100,7 @@ class ProjectsController extends Controller
                     'url' => $report->versions_count ? $report->shareUrl() : null,
                     'management_url' => '/reports/'.$report->id.'/edit',
                     'password_protected' => filled($report->password_hash), 'version_count' => $report->versions_count,
-                    'project' => $report->project->only('id', 'name', 'slug'),
+                    'project' => $report->project->only('id', 'name', 'slug', 'is_home'),
                 ]),
         ]);
     }

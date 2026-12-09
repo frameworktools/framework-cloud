@@ -76,7 +76,7 @@ const form = useForm({
     skill_sets: [],
     skills: [],
     excluded_skills: [],
-    settings: { git: true, hooks: [], ai: true },
+    settings: { git: true, hooks: [], ai: true, project_ado: true },
     scaffold: {},
     quarto: { html: {}, revealjs: {} },
     ide: 'vscode',
@@ -99,7 +99,7 @@ const stata = computed(() => form.language === 'stata');
 
 // Filling the choices from a blueprint, as the blueprint editor opens it, for the chosen language
 const defaultFormat = (workflow, language, rmarkdown) => (language === 'stata' || workflow === 'scripts' ? null : workflow === 'jupyter' ? 'jupyter' : rmarkdown && language === 'r' ? 'rmarkdown' : 'quarto');
-const choiceKey = () => JSON.stringify([form.workflow, form.notebook_format, form.agents, form.structure, form.tools, form.package_sets, form.package_overrides, form.package_auto_attach, form.skill_sets, form.skills, form.excluded_skills, form.settings.git, form.settings.hooks, form.scaffold, form.quarto, form.ide, form.publish_destination, form.connections, form.templates, form.package_definitions, form.extra_yaml]);
+const choiceKey = () => JSON.stringify([form.workflow, form.notebook_format, form.agents, form.structure, form.tools, form.package_sets, form.package_overrides, form.package_auto_attach, form.skill_sets, form.skills, form.excluded_skills, form.settings.git, form.settings.hooks, form.settings.project_ado, form.scaffold, form.quarto, form.ide, form.publish_destination, form.connections, form.templates, form.package_definitions, form.extra_yaml]);
 const filled = ref(null);
 const baseline = ref({});
 const contextSkills = ref(false);
@@ -132,7 +132,7 @@ const fill = (b) => {
     form.skill_sets = keep(c.skill_sets, props.catalog.skill_sets);
     form.skills = keep(c.skills, props.catalog.skills);
     form.excluded_skills = keep(c.excluded_skills, props.catalog.skills);
-    form.settings = { git: c.settings?.git ?? true, hooks: [...(c.settings?.hooks ?? [])], ai: !form.agents.includes('none') };
+    form.settings = { git: c.settings?.git ?? true, hooks: [...(c.settings?.hooks ?? [])], ai: !form.agents.includes('none'), project_ado: c.settings?.project_ado ?? true };
     form.scaffold = { ...(c.scaffold ?? {}) };
     form.quarto = { html: { ...(c.quarto?.html ?? {}) }, revealjs: { ...(c.quarto?.revealjs ?? {}) } };
     // RStudio's .Rproj is for R projects
@@ -156,7 +156,10 @@ fill(blueprint.value);
 const fillStored = (c) => {
     const language = form.language;
     if (c.workflow) form.workflow = language === 'stata' ? 'scripts' : c.workflow;
-    if ('notebook_format' in c) form.notebook_format = c.notebook_format ?? defaultFormat(form.workflow, language, false);
+    // A scripts project stores no format, so the blueprint's must not stay
+    form.notebook_format = 'notebook_format' in c
+        ? c.notebook_format ?? defaultFormat(form.workflow, language, false)
+        : defaultFormat(form.workflow, language, form.notebook_format === 'rmarkdown');
     // Customized, the stored packages are the project's; otherwise pushed ones go over the blueprint's
     form.package_definitions = c.customized ? { ...(c.package_definitions ?? {}) } : { ...form.package_definitions, ...(c.package_definitions ?? {}) };
     if (!c.customized) {
@@ -174,7 +177,7 @@ const fillStored = (c) => {
     } else if (ai === false) {
         form.agents = ['none'];
     }
-    form.settings = { git: c.settings?.git ?? true, hooks: [...(c.settings?.hooks ?? [])], ai: !form.agents.includes('none') };
+    form.settings = { git: c.settings?.git ?? true, hooks: [...(c.settings?.hooks ?? [])], ai: !form.agents.includes('none'), project_ado: c.settings?.project_ado ?? form.settings.project_ado };
     if (c.scaffold) form.scaffold = { ...c.scaffold };
     if (c.quarto) form.quarto = { html: { ...(c.quarto.html ?? {}) }, revealjs: { ...(c.quarto.revealjs ?? {}) } };
     if (c.ide) form.ide = c.ide;
@@ -199,7 +202,7 @@ function fillChanges(c) {
     form.package_auto_attach = { ...form.package_auto_attach, ...(c.package_auto_attach ?? {}) };
     const s = c.settings ?? {};
     if ('ai' in s) form.agents = s.ai === false || s.ai?.enabled === false ? ['none'] : typeof s.ai === 'object' ? toChoices(true, Object.keys(s.ai.assistants ?? {}).filter((a) => s.ai.assistants[a]), false) : form.agents;
-    form.settings = { git: s.git ?? form.settings.git, hooks: [...(s.hooks ?? form.settings.hooks)], ai: !form.agents.includes('none') };
+    form.settings = { git: s.git ?? form.settings.git, hooks: [...(s.hooks ?? form.settings.hooks)], ai: !form.agents.includes('none'), project_ado: s.project_ado ?? form.settings.project_ado };
     startCustomized.value = true;
 }
 if (editing?.choices) {
@@ -266,6 +269,8 @@ const notebookTools = computed(() => props.catalog.tools.filter((tool) => ['quar
 // Without notebooks a project has plain scripts; turning them back on restores the last format
 const lastFormat = ref(null);
 watch(() => form.notebook_format, (format) => { if (format) lastFormat.value = format; }, { immediate: true });
+// Another language's format doesn't carry over: R Markdown is for R
+watch(() => form.language, () => { lastFormat.value = form.notebook_format; });
 const useNotebooks = computed({
     get: () => form.workflow !== 'scripts',
     set: (on) => { notebookFormat.value = on ? (lastFormat.value ?? (form.language === 'python' ? 'jupyter' : 'quarto')) : 'scripts'; },
@@ -298,6 +303,8 @@ const settingChoices = (data) => ({
     ...(data.language === 'stata' ? { connections: variablesOnly(data.connections) } : { scaffold: data.scaffold, quarto: data.quarto, ide: data.ide, connections: data.connections, templates: data.templates }),
     publish_destination: data.publish_destination,
 });
+// Stata projects install packages into ado/plus unless turned off
+const adoSetting = (data) => (data.language === 'stata' ? { project_ado: data.settings.project_ado !== false } : {});
 const choicePayload = (data) => ({
     blueprint_id: data.blueprint_id,
     language: data.language,
@@ -317,7 +324,7 @@ const choicePayload = (data) => ({
         skill_sets: data.skill_sets,
         skills: data.skills,
         excluded_skills: data.excluded_skills,
-        settings: { sensitive: !!structurePiece.value?.sensitive, git: data.settings.git, hooks: data.settings.hooks, ai: agentSettings(data.agents) },
+        settings: { sensitive: !!structurePiece.value?.sensitive, git: data.settings.git, hooks: data.settings.hooks, ai: agentSettings(data.agents), ...adoSetting(data) },
         extra_yaml: data.extra_yaml || undefined,
         ...settingChoices(data),
     } : {}),
@@ -416,7 +423,7 @@ const newBlueprint = (data) => ({
     skill_sets: data.skill_sets,
     skills: data.skills,
     excluded_skills: data.excluded_skills,
-    settings: { git: data.settings.git, hooks: data.settings.hooks, ai: !data.agents.includes('none') },
+    settings: { git: data.settings.git, hooks: data.settings.hooks, ai: !data.agents.includes('none'), ...adoSetting(data) },
     extra_yaml: data.extra_yaml,
     ...settingChoices(data),
 });
@@ -435,12 +442,13 @@ const urlFor = (to, toTab = null) => {
     url.hash = '';
     return url.pathname + url.search;
 };
-const go = (to, toTab = null) => router.get(urlFor(to, toTab), {}, { preserveState: true, preserveScroll: false });
+// Steps and tabs replace the history entry: Back would open an earlier entry fresh and drop the choices
+const go = (to, toTab = null) => router.get(urlFor(to, toTab), {}, { preserveState: true, preserveScroll: false, replace: true });
 const navigation = computed(() => [
-    { label: 'Start', href: urlFor('start'), preserveState: true, preserveScroll: false, current: stage.value === 'start' },
-    { label: 'Project', href: urlFor('project'), preserveState: true, preserveScroll: false, current: false, quiet: true },
-    ...tabs.value.map((t) => ({ label: t.label, href: urlFor('project', t.key), preserveState: true, preserveScroll: false, indent: true, current: stage.value === 'project' && tab.value === t.key })),
-    { label: 'Review', href: urlFor('review'), preserveState: true, preserveScroll: false, current: stage.value === 'review' },
+    { label: 'Start', href: urlFor('start'), preserveState: true, preserveScroll: false, replace: true, current: stage.value === 'start' },
+    { label: 'Project', href: urlFor('project'), preserveState: true, preserveScroll: false, replace: true, current: false, quiet: true },
+    ...tabs.value.map((t) => ({ label: t.label, href: urlFor('project', t.key), preserveState: true, preserveScroll: false, replace: true, indent: true, current: stage.value === 'project' && tab.value === t.key })),
+    { label: 'Review', href: urlFor('review'), preserveState: true, preserveScroll: false, replace: true, current: stage.value === 'review' },
 ]);
 // Your own blueprint already holds your choices, so Continue goes straight to Review
 const ownBlueprint = computed(() => !!blueprint.value && group(blueprint.value) === 'mine');

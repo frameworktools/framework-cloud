@@ -22,7 +22,7 @@ const day = value => new Date(value).toLocaleDateString(undefined, { year: 'nume
 
 const shareTarget = ref(null);
 const removeCollection = async (collection) => {
-    if (await ask(`Delete ${collection.title}? It goes to the Trash, where you can restore it.`)) {
+    if (await ask(`Delete ${collection.title}? Its link stops working. The artifacts stay in the project.`)) {
         router.delete(`/collections/${collection.id}?then=back`, { preserveScroll: true });
     }
 };

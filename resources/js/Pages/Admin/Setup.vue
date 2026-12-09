@@ -28,11 +28,12 @@ const flash = computed(() => page.props.flash.status);
 const errors = computed(() => page.props.errors);
 
 // One form per group; field names use "__" for the dot in the key
-const formFor = (group) => useForm(Object.fromEntries(
+const valuesFor = (group) => Object.fromEntries(
     Object.entries(props.fields)
         .filter(([key, f]) => key.startsWith(`${group}.`) && f.source !== 'env')
         .map(([key, f]) => [key.replace('.', '__'), f.secret ? '' : f.value]),
-));
+);
+const formFor = (group) => useForm(valuesFor(group));
 const forms = { github: formFor('github'), storage: formFor('storage'), mail: formFor('mail'), agents: formFor('agents'), sharing: formFor('sharing') };
 // The select shows the current state whether it was saved here or is the default
 if (!['true', 'false'].includes(forms.agents.agents__enabled)) forms.agents.agents__enabled = props.status.agents ? 'true' : 'false';
@@ -43,7 +44,14 @@ const save = (group) => forms[group].put(`/admin/setup/${group}`, {
 });
 const clear = async (group, what) => {
     if (await ask(`Remove the saved ${what}? Values set in the environment stay.`)) {
-        router.delete(`/admin/setup/${group}`, { preserveScroll: true });
+        // The removed values leave the form too, so a later Save doesn't write them back
+        router.delete(`/admin/setup/${group}`, {
+            preserveScroll: true,
+            onSuccess: () => {
+                forms[group].defaults(valuesFor(group));
+                forms[group].reset();
+            },
+        });
     }
 };
 const savedIn = (group) => Object.entries(props.fields).some(([k, f]) => k.startsWith(`${group}.`) && f.source === 'database');

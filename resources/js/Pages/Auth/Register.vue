@@ -10,7 +10,8 @@ import GitHubButton from '@/Components/GitHubButton.vue';
 const page = usePage();
 
 const form = useForm({ name: '', email: '' });
-const send = () => form.post('/auth/magic-link');
+// The server keeps addresses in lowercase
+const send = () => form.transform((data) => ({ ...data, email: data.email.trim().toLowerCase() })).post('/auth/magic-link');
 </script>
 
 <template>

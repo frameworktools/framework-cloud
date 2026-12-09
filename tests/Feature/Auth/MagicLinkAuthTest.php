@@ -292,6 +292,27 @@ class MagicLinkAuthTest extends TestCase
         $this->assertGuest();
     }
 
+    public function test_the_login_page_receives_an_expired_links_error(): void
+    {
+        $user = User::factory()->create();
+        $plain = LoginToken::issue($user);
+        LoginToken::where('user_id', $user->id)->update(['expires_at' => now()->subMinute()]);
+
+        $this->followingRedirects()->post("/auth/magic/{$plain}")
+            ->assertInertia(fn (AssertableInertia $page) => $page->component('Auth/Login')
+                ->where('errors.email', 'That sign-in link is invalid or has expired. Request a new one.'));
+    }
+
+    public function test_a_failed_passkey_sign_in_tells_the_login_page(): void
+    {
+        $this->from('/login')->post(route('passkeys.login'), ['start_authentication_response' => '{}'])
+            ->assertRedirect('/login');
+
+        $this->get('/login')->assertInertia(fn (AssertableInertia $page) => $page->component('Auth/Login')
+            ->where('flash.passkey_failed', true));
+        $this->get('/login')->assertInertia(fn (AssertableInertia $page) => $page->where('flash.passkey_failed', false));
+    }
+
     public function test_passkey_login_routes_are_registered(): void
     {
         $this->assertTrue(app('router')->has('passkeys.authentication_options'));

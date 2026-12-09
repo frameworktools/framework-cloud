@@ -148,7 +148,11 @@ const date = value => new Date(value).toLocaleDateString(undefined, { month: 'sh
 
 const shareTarget = ref(null);
 const removeItem = async (item) => {
-    if (await ask(`Delete ${item.title}? It goes to the Trash, where you can restore it.`)) router.delete(item.deleteUrl, { preserveScroll: true });
+    // Collections are deleted outright; artifacts and reports go to the Trash
+    const consequence = item.shareType === 'collection'
+        ? 'Its link stops working. The artifacts stay in the project.'
+        : 'It goes to the Trash, where you can restore it.';
+    if (await ask(`Delete ${item.title}? ${consequence}`)) router.delete(item.deleteUrl, { preserveScroll: true });
 };
 const menuFor = (item) => [
     ...(item.url ? [{ label: 'View', href: item.url, external: true }] : []),
@@ -177,7 +181,7 @@ const menuFor = (item) => [
                     <tbody><tr v-for="item in activity" :key="item.activityKey">
                         <td class="strong max-w-96 truncate">
                             <Link :href="item.management_url" class="block truncate py-0.5 hover:underline">{{ item.title }}</Link>
-                            <Link :href="`/projects/${item.project.slug}`" class="block truncate py-1 text-xs font-normal text-slate-500 dark:text-slate-400 hover:underline">{{ item.project.name }}</Link>
+                            <Link v-if="!item.project.is_home" :href="`/projects/${item.project.slug}`" class="block truncate py-1 text-xs font-normal text-slate-500 dark:text-slate-400 hover:underline">{{ item.project.name }}</Link>
                         </td>
                         <td class="max-sm:hidden">{{ item.type }}</td>
                         <td class="max-lg:hidden">{{ date(item.updated_at) }}</td>

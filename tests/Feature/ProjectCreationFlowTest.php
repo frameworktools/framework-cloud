@@ -99,6 +99,37 @@ class ProjectCreationFlowTest extends TestCase
         $this->assertSame(['scripts'], $version->compatibility()['workflows']);
     }
 
+    public function test_a_scripts_project_stores_no_notebook_format_and_saves_again_without_one(): void
+    {
+        $user = User::factory()->create(['email_verified_at' => now()]);
+        // As the page sends it: a scripts project leaves the format out
+        $scripts = ['workflow' => 'scripts', 'tools' => ['renv' => false]] + $this->choices();
+        unset($scripts['notebook_format']);
+        $this->actingAs($user)->post('/projects', $scripts + ['name' => 'Pipeline'])->assertSessionHasNoErrors();
+        $project = $user->projects()->sole();
+
+        // The edit page gets no format to replace the blueprint's quarto with, so the page sets it from the workflow
+        $this->get("/projects/{$project->slug}/edit")->assertInertia(fn (Assert $page) => $page
+            ->where('editing.choices.workflow', 'scripts')->missing('editing.choices.notebook_format'));
+        // The blueprint's format kept over the stored workflow is refused
+        $this->put("/projects/{$project->id}", $scripts + ['name' => 'Pipeline', 'notebook_format' => 'quarto', 'update_setup' => true])
+            ->assertSessionHasErrors('notebook_format');
+        $this->put("/projects/{$project->id}", $scripts + ['name' => 'Pipeline', 'update_setup' => true])->assertSessionHasNoErrors();
+    }
+
+    public function test_a_stata_project_can_turn_off_project_packages(): void
+    {
+        // Stata packages reach the spec with spec parity on
+        config(['framework.spec_parity' => true]);
+        $user = User::factory()->create(['email_verified_at' => now()]);
+        $stata = ['language' => 'stata', 'workflow' => 'scripts', 'notebook_format' => null, 'tools' => []] + $this->choices();
+        $stata['settings']['project_ado'] = false;
+
+        $this->actingAs($user)->postJson('/projects/preview', $stata)->assertOk()->assertJsonPath('settings.project_ado', false);
+        $stata['settings']['project_ado'] = true;
+        $this->actingAs($user)->postJson('/projects/preview', $stata)->assertOk()->assertJsonPath('settings.project_ado', true);
+    }
+
     public function test_the_page_seeds_each_blueprints_settings(): void
     {
         $user = User::factory()->create();

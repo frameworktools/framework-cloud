@@ -1,4 +1,5 @@
 <script setup>
+import { copyText } from '@/clipboard.js';
 import { ref } from 'vue';
 import { CheckIcon, ClipboardDocumentIcon } from '@heroicons/vue/24/outline';
 
@@ -8,7 +9,7 @@ defineProps({ steps: Array });
 
 const copied = ref(null);
 async function copy(text) {
-    await navigator.clipboard?.writeText(text);
+    if (!await copyText(text)) return;
     copied.value = text;
     setTimeout(() => (copied.value = null), 1500);
 }

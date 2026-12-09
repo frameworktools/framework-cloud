@@ -41,6 +41,8 @@ class HandleInertiaRequests extends Middleware
                 'token_language' => $request->session()->get('token_language'),
                 'url' => $request->session()->get('url'),
                 'added' => $request->session()->get('added'),
+                // A passkey that failed to sign in, flashed by the passkeys package
+                'passkey_failed' => $request->session()->has('authenticatePasskey::message'),
             ],
 
             // Sidebar groups: main (no section), Framework, Agents, and the

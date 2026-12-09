@@ -59,9 +59,12 @@ const signIn = () => passwordForm
 
 // The link form posts the address and the shared-computer choice. A rejected address goes back to step one.
 const linkForm = useForm({ email: '' });
-const sendLink = () => linkForm
-    .transform(() => ({ email: address(), shared_device: shared.value ? 1 : 0 }))
-    .post('/auth/magic-link', { onError: () => back() });
+const sendLink = () => {
+    arrivalError.value = null;
+    linkForm
+        .transform(() => ({ email: address(), shared_device: shared.value ? 1 : 0 }))
+        .post('/auth/magic-link', { onError: () => back() });
+};
 
 const next = () => (passwords.value && props.prefersPassword ? showPassword() : sendLink());
 
@@ -69,7 +72,9 @@ onMounted(() => {
     if (step.value === 'password') focus(passwordInput);
 });
 
-const emailError = computed(() => (step.value === 'email' ? linkForm.errors.email : null));
+// An expired link or a failed GitHub sign-in lands here with its error, shown until the next try
+const arrivalError = ref(page.props.errors?.email ?? null);
+const emailError = computed(() => (step.value === 'email' ? linkForm.errors.email ?? arrivalError.value : null));
 const passwordError = computed(() => passwordForm.errors.password ?? passwordForm.errors.email);
 
 // Passkey sign-in: fetch assertion options, hand to the authenticator, and
@@ -77,12 +82,13 @@ const passwordError = computed(() => passwordForm.errors.password ?? passwordFor
 // POST, not an Inertia visit).
 const passkeySupported = ref(window.passkeys?.supported() ?? false);
 const passkeyBusy = ref(false);
-const passkeyError = ref('');
+const passkeyError = ref(page.props.flash.passkey_failed ? 'That passkey could not sign you in. Try again, or continue with your email.' : '');
 const assertionForm = ref(null);
 const assertionInput = ref(null);
 
 async function signInWithPasskey() {
     passkeyError.value = '';
+    arrivalError.value = null;
     passkeyBusy.value = true;
     try {
         assertionInput.value.value = await window.passkeys.authenticate({
