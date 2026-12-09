@@ -75,6 +75,19 @@ class OwnershipTest extends TestCase
         $this->assertSame(1, $this->skill->fresh()->latestVersion->version);
     }
 
+    public function test_a_skill_links_to_its_page_and_to_the_editor_only_for_its_owner(): void
+    {
+        $page = route('skills.show', $this->skill);
+        $this->as($this->owner)->getJson('/api/v1/skills/penguin-checks')->assertOk()
+            ->assertJsonPath('url', route('skills.edit', $this->skill))->assertJsonPath('public_url', $page);
+        $this->as(User::factory()->create())->getJson('/api/v1/skills/penguin-checks')->assertOk()
+            ->assertJsonPath('url', $page)->assertJsonPath('public_url', $page);
+
+        $this->skill->update(['visibility' => 'private']);
+        $this->as($this->owner)->getJson('/api/v1/skills/penguin-checks')->assertOk()
+            ->assertJsonPath('url', route('skills.edit', $this->skill))->assertJsonPath('public_url', null);
+    }
+
     public function test_another_account_cannot_see_or_restore_the_trash(): void
     {
         $this->report->delete();

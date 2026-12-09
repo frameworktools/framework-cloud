@@ -78,6 +78,32 @@ class PublishDriversTest extends TestCase
         $this->get($version->rawUrl())->assertOk();
     }
 
+    public function test_merging_counts_the_copied_versions_against_the_quota(): void
+    {
+        Storage::fake('local');
+        config(['framework.mode' => 'hosted', 'framework.publish_storage_limit_bytes' => 20]);
+        $project = Project::factory()->create();
+        $publish = fn (string $name) => app(ArtifactPublisher::class)->publish($project, ['file' => UploadedFile::fake()->createWithContent($name, '12345678')])->document;
+        $target = $publish('target.txt');
+        $source = $publish('source.txt');
+        $files = Storage::disk('local')->allFiles();
+
+        try {
+            app(ArtifactPublisher::class)->merge($target, $source);
+            $this->fail('Quota was not enforced.');
+        } catch (ValidationException $error) {
+            $this->assertStringStartsWith('Artifact storage limit reached.', $error->errors()['source_id'][0]);
+        }
+        $this->assertSame(16, PublishingQuota::used($project->user));
+        $this->assertSame($files, Storage::disk('local')->allFiles());
+        $this->assertSame(1, $target->versions()->count());
+        $this->assertNull($source->fresh()->merged_into_id);
+
+        config(['framework.publish_storage_limit_bytes' => 24]);
+        app(ArtifactPublisher::class)->merge($target->fresh(), $source->fresh());
+        $this->assertSame(24, PublishingQuota::used($project->user));
+    }
+
     public function test_hosted_publishing_is_free_and_all_versions_share_the_account_quota(): void
     {
         Storage::fake('local');

@@ -242,6 +242,14 @@ class ArtifactPublisher
         $copies = [];
         try {
             return DB::transaction(function () use ($target, $source, &$copies) {
+                // The copies count against the account's storage, as a publish does
+                $bytes = $source->versions()->exists() ? (int) $source->versions()->sum('size_bytes') : (int) $source->size_bytes;
+                try {
+                    PublishingQuota::check(Project::findOrFail($target->project_id), $bytes);
+                } catch (ValidationException $e) {
+                    // Shown beside the merge form's source
+                    throw ValidationException::withMessages(['source_id' => $e->errors()['file']]);
+                }
                 Project::whereKey($target->project_id)->lockForUpdate()->firstOrFail();
                 $target->refresh();
                 $source->refresh();
@@ -266,8 +274,8 @@ class ArtifactPublisher
                     $sidecar = $version->representationPath();
                     $description = PlotDescription::path($version);
                     // An SVG figure's display copies go along under their own names
-                    $copies = DarkFigure::path($version, 'light') === null ? [] : [DarkFigure::path($version, 'light') => DarkFigure::LIGHT, DarkFigure::path($version, 'dark') => DarkFigure::DARK];
-                    foreach ([$sidecar, $description, ...array_keys($copies)] as $extra) {
+                    $displayCopies = DarkFigure::path($version, 'light') === null ? [] : [DarkFigure::path($version, 'light') => DarkFigure::LIGHT, DarkFigure::path($version, 'dark') => DarkFigure::DARK];
+                    foreach ([$sidecar, $description, ...array_keys($displayCopies)] as $extra) {
                         if ($extra !== null && Storage::disk($version->disk())->exists($extra)) {
                             $files[] = $extra;
                         }
@@ -280,7 +288,7 @@ class ArtifactPublisher
                             $version->isBundle() => $prefix.substr($file, strlen($version->disk_path)),
                             $file === $sidecar => $prefix.'/'.DocumentVersion::REPRESENTATION,
                             $file === $description => $prefix.'/'.PlotDescription::FILENAME,
-                            isset($copies[$file]) => $prefix.'/'.$copies[$file],
+                            isset($displayCopies[$file]) => $prefix.'/'.$displayCopies[$file],
                             default => $stored['disk_path'],
                         };
                         $stream = Storage::disk($version->disk())->readStream($file);

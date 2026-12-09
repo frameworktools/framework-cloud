@@ -199,6 +199,15 @@ class Project extends Model
 
     public const HOME_SLUG = 'artifacts';
 
+    /** Words the app's own /projects/… routes use. */
+    public const RESERVED_SLUGS = ['create', 'preview', 'pull', 'setup', 'data'];
+
+    /** Whether a project may take this slug: not empty, not all digits (those are project ids), and not a route word. */
+    public static function slugAllowed(string $slug): bool
+    {
+        return $slug !== '' && ! ctype_digit($slug) && ! in_array($slug, self::RESERVED_SLUGS, true);
+    }
+
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);

@@ -96,6 +96,9 @@ class ProjectsController extends Controller
         }
 
         $slug = Str::slug($validated['name']);
+        if (! Project::slugAllowed($slug)) {
+            return response()->json(['message' => 'Choose a different name.'], 422);
+        }
 
         // A project in the Trash keeps its name, so it can be restored
         if ($user->projects()->withTrashed()->where('slug', $slug)->exists()) {

@@ -27,7 +27,8 @@ class Share
     public static function shareable(Model $model): bool
     {
         return match (true) {
-            $model instanceof Document, $model instanceof Report, $model instanceof Collection => $model->visibility !== 'private',
+            // A deleted project's things are in the Trash with it
+            $model instanceof Document, $model instanceof Report, $model instanceof Collection => $model->visibility !== 'private' && $model->project && ! $model->project->trashed(),
             $model instanceof Blueprint => $model->isPublic(),
             $model instanceof Project => filled($model->public_download_key),
             default => false,

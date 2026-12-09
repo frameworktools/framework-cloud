@@ -56,11 +56,17 @@ class AccountController extends Controller
             $user->email_verified_at = null;
         }
 
+        // The handle and profile change only when sent
+        if (array_key_exists('handle', $validated)) {
+            $user->forceFill(['handle' => $validated['handle'] ?: null]);
+        }
+        if (array_key_exists('profile_public', $validated)) {
+            $user->forceFill(['profile_public' => (bool) $validated['profile_public']]);
+        }
         // A profile can only be public once it has a handle to be public at
-        $user->forceFill([
-            'handle' => $validated['handle'] ?: null,
-            'profile_public' => ($validated['profile_public'] ?? false) && filled($validated['handle']),
-        ]);
+        if (blank($user->handle)) {
+            $user->forceFill(['profile_public' => false]);
+        }
 
         $user->save();
 

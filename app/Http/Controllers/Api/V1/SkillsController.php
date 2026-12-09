@@ -111,7 +111,10 @@ class SkillsController extends Controller
             'editable' => $skill->user_id === $user->id,
             'language' => $language,
             'content' => $skill->latestVersion?->contentFor($language),
-            'url' => route('skills.edit', $skill),
+            // The editor for its owner; everyone else reads it
+            'url' => route($skill->isEditableBy($user) ? 'skills.edit' : 'skills.show', $skill),
+            // The page any signed-in account can open, as a blueprint's; none while private
+            'public_url' => $skill->isSystem() || $skill->visibility !== 'private' ? route('skills.show', $skill) : null,
         ];
     }
 

@@ -80,6 +80,31 @@ class ProfilePageTest extends TestCase
         $this->get('/@my-handle')->assertOk();
     }
 
+    public function test_an_update_without_a_handle_keeps_the_handle_and_profile(): void
+    {
+        $user = $this->user();
+        $user->forceFill(['handle' => 'kept', 'profile_public' => true])->save();
+
+        $this->actingAs($user)->patch('/account/account', ['name' => 'New Name', 'email' => $user->email])
+            ->assertSessionHasNoErrors()->assertRedirect();
+        $user->refresh();
+        $this->assertSame('New Name', $user->name);
+        $this->assertSame('kept', $user->handle);
+        $this->assertTrue($user->profile_public);
+
+        $this->patch('/account/account', ['name' => 'New Name', 'email' => $user->email, 'profile_public' => false])->assertSessionHasNoErrors();
+        $user->refresh();
+        $this->assertSame('kept', $user->handle);
+        $this->assertFalse($user->profile_public);
+
+        // Clearing the handle still closes the profile
+        $user->forceFill(['profile_public' => true])->save();
+        $this->patch('/account/account', ['name' => 'New Name', 'email' => $user->email, 'handle' => ''])->assertSessionHasNoErrors();
+        $user->refresh();
+        $this->assertNull($user->handle);
+        $this->assertFalse($user->profile_public);
+    }
+
     public function test_changing_email_unverifies_it(): void
     {
         $user = $this->user();
