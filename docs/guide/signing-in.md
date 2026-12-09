@@ -50,4 +50,4 @@ Your public author email address is separate and appears in generated projects, 
 
 ## Account deletion
 
-Open **Account > Account details**, go to **Account deletion**, and select **Delete account**. Deletion permanently removes your settings, projects, tokens, published artifacts, collections, and reports. Enter your account email address to confirm.
+Open **Account > Account details**, go to **Account deletion**, and select **Delete account**. Deletion permanently removes your settings, projects, tokens, published artifacts, collections, reports, blueprints, and blueprint pieces. A piece that another account's blueprint or project uses is copied to that account as a private piece, so its setup keeps working. Enter your account email address to confirm.

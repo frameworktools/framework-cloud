@@ -17,6 +17,11 @@ class DataFile
 
     public const SHOWN_ROWS = 1000;
 
+    /** Larger files skip the table: every cell is held twice while it is built. */
+    public const MAX_BYTES = 16 * 1024 * 1024;
+
+    public const MAX_CELLS = 1_000_000;
+
     private const MISSING = ['', 'NA', 'N/A', 'NULL', 'null', 'NaN'];
 
     private const BOOLEANS = ['true' => true, 'TRUE' => true, 'True' => true, 'false' => false, 'FALSE' => false, 'False' => false];
@@ -46,6 +51,11 @@ class DataFile
 
     private static function build(string $path, string $delimiter, string $filename): ?string
     {
+        // Past the budget a large file would exhaust memory, a fatal error no catch sees
+        $bytes = @filesize($path);
+        if ($bytes === false || $bytes > self::MAX_BYTES) {
+            return null;
+        }
         $handle = fopen($path, 'r');
         if ($handle === false) {
             return null;
@@ -69,7 +79,7 @@ class DataFile
                 if ($row === [null]) {
                     continue;
                 }
-                if (++$count > self::MAX_ROWS) {
+                if (++$count > self::MAX_ROWS || $count * $width > self::MAX_CELLS) {
                     return null;
                 }
                 for ($i = 0; $i < $width; $i++) {

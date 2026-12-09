@@ -12,6 +12,7 @@ use App\Models\Skill;
 use App\Models\User;
 use App\Support\DefaultsPreview;
 use App\Support\ProjectLayers;
+use App\Support\ProjectSetup;
 use Database\Seeders\BlueprintSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Arr;
@@ -61,6 +62,21 @@ class ProjectSetupTest extends TestCase
     private static function byName(array $packages): array
     {
         return collect($packages)->keyBy('name')->all();
+    }
+
+    public function test_a_push_from_a_stale_copy_keeps_a_change_saved_since(): void
+    {
+        $project = $this->project();
+        $stale = Project::findOrFail($project->id);
+        $row = fn (string $name) => ['name' => $name, 'source' => 'cran', 'version' => null, 'auto_attach' => true, 'repo' => null];
+
+        ProjectSetup::pushPackages($project, [$row('brms')], false, false);
+        // Another request loaded the project before that push was saved
+        ProjectSetup::pushPackages($stale, [$row('fixest')], false, false);
+
+        $definitions = $project->refresh()->choices['package_definitions'];
+        $this->assertArrayHasKey('brms', $definitions);
+        $this->assertArrayHasKey('fixest', $definitions);
     }
 
     public function test_get_returns_the_packages_skills_and_revision_for_a_project_token(): void

@@ -8,6 +8,7 @@ use App\Support\ContentHost;
 use App\Support\ContentWorker;
 use App\Support\DarkFigure;
 use App\Support\PlotDescription;
+use App\Support\ShareImage;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -179,6 +180,7 @@ class DocumentVersion extends Model
 
     public function deleteFiles(): void
     {
+        ShareImage::forget($this);
         if (($this->driver ?? 'cloud') !== 'cloud') {
             return;
         }

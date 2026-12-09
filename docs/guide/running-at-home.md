@@ -59,7 +59,7 @@ Inside Docker, host browser connections arrive from the Docker bridge gateway IP
 Single-user mode: signing in requests from 192.168.148.1
 ```
 
-Because every connection forwarded to the container shares that gateway source IP, `HTTP_BIND=127.0.0.1` is essential to block LAN access when `FW_SINGLE_USER=true`. Verify the port binding with `docker compose ps`, which must list `127.0.0.1:8080->80/tcp`.
+Every connection forwarded to the container shares that gateway source IP, including connections from other machines on your network. `HTTP_BIND=127.0.0.1` blocks them. With `FW_SINGLE_USER=true`, the containers refuse to start unless `HTTP_BIND` is a loopback address. Verify the port binding with `docker compose ps`, which must list `127.0.0.1:8080->80/tcp`.
 
 ## Manual installation
 
