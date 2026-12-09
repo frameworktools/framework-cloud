@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Models\GitHubAccount;
 use App\Models\User;
+use App\Support\EmailClaims;
 use App\Support\StaySignedIn;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\RedirectResponse;
@@ -135,7 +136,7 @@ class GitHubController extends Controller
 
     private function userForEmail(?string $email): ?User
     {
-        return filled($email) ? User::where('email', strtolower($email))->first() : null;
+        return EmailClaims::signInUser($email);
     }
 
     private function store(User $user, GitHubUser $github, ?GitHubAccount $account): void

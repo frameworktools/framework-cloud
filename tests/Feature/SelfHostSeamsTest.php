@@ -73,7 +73,7 @@ class SelfHostSeamsTest extends TestCase
 
     public function test_login_link_command_prints_a_working_link(): void
     {
-        $user = User::factory()->unverified()->create(['password' => null]);
+        $user = User::factory()->unverified()->create(['password' => null, 'remember_token' => null]);
 
         $this->artisan('fw:login-link', ['email' => $user->email])
             ->expectsOutputToContain('Sign-in link')

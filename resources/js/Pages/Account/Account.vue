@@ -12,7 +12,14 @@ const props = defineProps({ profile: Object });
 
 const page = usePage();
 const host = computed(() => String(page.props.appUrl ?? '').replace(/^https?:\/\//, '').replace(/\/$/, ''));
-const saved = computed(() => page.props.flash.status === 'profile-updated');
+const saved = computed(() => ({
+    'profile-updated': 'Saved.',
+    'email-change-sent': 'Saved. Confirm the new email from the link sent to it.',
+    'email-changed': 'Email changed.',
+})[page.props.flash.status]);
+const emailDescription = computed(() => props.profile.pending_email
+    ? `Private address for sign-in and account messages. ${props.profile.pending_email} takes effect when you open the link sent to it.`
+    : 'Private address for sign-in and account messages.');
 
 const form = useForm({
     name: props.profile.name,
@@ -36,7 +43,7 @@ const destroy = () => deleteForm.delete('/account/account', { preserveScroll: tr
         <UiPanel title="Details">
         <form id="account-form" class="flex flex-col gap-4" @submit.prevent="save">
             <UiInput v-model="form.name" label="Name" placeholder="Full name" required :error="form.errors.name" />
-            <UiInput v-model="form.email" label="Sign-in email" type="email" placeholder="you@example.org" required description="Private address for sign-in and account messages." :error="form.errors.email" />
+            <UiInput v-model="form.email" label="Sign-in email" type="email" placeholder="you@example.org" required :description="emailDescription" :error="form.errors.email" />
             <UiInput
                 v-model="form.handle"
                 label="Handle"
@@ -51,7 +58,7 @@ const destroy = () => deleteForm.delete('/account/account', { preserveScroll: tr
             />
         </form>
             <template #actions>
-                <span v-if="saved" class="self-center text-sm text-slate-500 dark:text-slate-400">Saved.</span>
+                <span v-if="saved" class="self-center text-sm text-slate-500 dark:text-slate-400">{{ saved }}</span>
                 <UiButton save-shortcut type="submit" form="account-form" :disabled="form.processing">Save changes</UiButton>
             </template>
         </UiPanel>
