@@ -36,6 +36,11 @@ class ShareImage
     /** Figures larger than this are not read for a preview. */
     private const MAX_FIGURE_BYTES = 20_971_520;
 
+    /** Figures with more pixels, summed over their frames, are not read: a small file can decode to gigabytes. */
+    private const MAX_FIGURE_PIXELS = 40_000_000;
+
+    private const MAX_FIGURE_FRAMES = 100;
+
     // Installed on the server (infra: deploy-framework-pub.yml --tags fonts; the self-host image copies them in)
     private const SANS = "'IBM Plex Sans', 'DejaVu Sans', sans-serif";
 
@@ -77,7 +82,7 @@ class ShareImage
     /** The PNG, built and kept on first use. */
     public static function png(DocumentVersion $version): string
     {
-        $path = 'share-images/'.$version->id.'-'.self::VERSION.'.png';
+        $path = self::path($version->id, self::VERSION);
         $disk = Storage::disk('local');
         if ($disk->exists($path)) {
             return (string) $disk->get($path);
@@ -86,6 +91,20 @@ class ShareImage
         $disk->put($path, $png);
 
         return $png;
+    }
+
+    private static function path(int $versionId, int $drawing): string
+    {
+        return "share-images/{$versionId}-{$drawing}.png";
+    }
+
+    /** Remove a version's kept PNGs, from this drawing and earlier ones. */
+    public static function forget(DocumentVersion $version): void
+    {
+        if ($version->id === null) {
+            return;
+        }
+        Storage::disk('local')->delete(array_map(fn (int $drawing) => self::path($version->id, $drawing), range(1, self::VERSION)));
     }
 
     private static function build(DocumentVersion $version): string
@@ -347,11 +366,34 @@ class ShareImage
         if (! is_string($bytes) || $bytes === '') {
             return null;
         }
+        self::limitResources();
+        $ping = new Imagick;
+        $ping->pingImageBlob($bytes);
+        $frames = $ping->getNumberImages();
+        $pixels = 0;
+        foreach ($ping as $frame) {
+            $page = $frame->getImagePage();
+            $pixels += max($frame->getImageWidth(), $page['width']) * max($frame->getImageHeight(), $page['height']);
+        }
+        $ping->clear();
+        if ($frames > self::MAX_FIGURE_FRAMES || $pixels > self::MAX_FIGURE_PIXELS) {
+            return null;
+        }
         $figure = new Imagick;
         $figure->readImageBlob($bytes);
         $figure = $figure->coalesceImages()->getImage();
 
         return $figure;
+    }
+
+    /** Caps on what ImageMagick may use in this process, in case a figure's header understates it. */
+    private static function limitResources(): void
+    {
+        Imagick::setResourceLimit(Imagick::RESOURCETYPE_AREA, self::MAX_FIGURE_PIXELS * 2);
+        Imagick::setResourceLimit(Imagick::RESOURCETYPE_MEMORY, 512 * 1024 * 1024);
+        Imagick::setResourceLimit(Imagick::RESOURCETYPE_MAP, 1024 * 1024 * 1024);
+        Imagick::setResourceLimit(Imagick::RESOURCETYPE_DISK, 2 * 1024 * 1024 * 1024);
+        Imagick::setResourceLimit(Imagick::RESOURCETYPE_LISTLENGTH, self::MAX_FIGURE_FRAMES * 2);
     }
 
     private static function place(Imagick $card, Imagick $figure, int $bodyTop): void

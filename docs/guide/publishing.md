@@ -73,7 +73,7 @@ Data frames, hypothesis tests, and models upload as typed `framework.artifact/v1
 
 Bayesian models publish posterior summaries, never their draws: brms and rstanarm fits in R, Bambi models and ArviZ `InferenceData` in Python (`publish(idata, model=bambi_model)`), and Stata's `bayes:` prefix and `bayesmh`. The artifact shows the posterior mean and SD, the 95% credible interval, R-hat, and effective sample sizes. Odds and rate ratios are summaries of the exponentiated draws. A warning appears when R-hat exceeds 1.01 or the sampler reported divergent transitions, and the model summary lists the priors, chains, draws, warmup, and sampler. bayesplot and ArviZ plots publish as figures.
 
-Uploading a CSV or TSV file builds the same interactive table view. Framework Cloud infers numeric, date, boolean, and text columns while preserving leading-zero identifiers such as `007` as text. It then profiles every column across all rows. Files exceeding 500,000 rows or 200 columns render a plain preview. Excel, Parquet, Feather, Stata, SPSS, SAS, and RDS files publish as downloadable files.
+Uploading a CSV or TSV file builds the same interactive table view. Framework Cloud infers numeric, date, boolean, and text columns while preserving leading-zero identifiers such as `007` as text. It then profiles every column across all rows. Files larger than 16 MB or with more than 1,000,000 cells, 500,000 rows, or 200 columns render a plain preview. Excel, Parquet, Feather, Stata, SPSS, SAS, and RDS files publish as downloadable files.
 
 Altair charts render inside a sandboxed frame isolated from Framework Cloud cookies and external network requests. Chart specifications must inline their data, which Altair does by default during `publish()`.
 

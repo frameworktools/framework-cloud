@@ -107,6 +107,31 @@ class DataFilePublishTest extends TestCase
         $this->get($document->shareUrl())->assertOk()->assertSee('Download legacy.csv');
     }
 
+    public function test_csvs_over_the_cell_budget_fall_back_to_the_plain_preview(): void
+    {
+        $path = tempnam(sys_get_temp_dir(), 'csv');
+        $row = implode(',', array_fill(0, 10, '1'))."\n";
+        file_put_contents($path, $row.str_repeat($row, intdiv(DataFile::MAX_CELLS, 10) + 1));
+        $this->assertNull(DataFile::representation($path, ',', 'cells.csv'));
+        unlink($path);
+    }
+
+    public function test_a_csv_over_the_byte_budget_publishes_without_a_table_and_within_memory(): void
+    {
+        $row = 'participant-'.str_repeat('x', 40).',North,2026-01-04,TRUE,12.5'."\n";
+        $csv = "id,site,date,done,score\n".str_repeat($row, intdiv(DataFile::MAX_BYTES, strlen($row)) + 10);
+        $limit = ini_get('memory_limit');
+        ini_set('memory_limit', (string) (memory_get_usage() + strlen($csv) * 3 + 64 * 1024 * 1024));
+        try {
+            [, $document] = $this->publish('big.csv', $csv);
+        } finally {
+            ini_set('memory_limit', $limit);
+        }
+        $version = $document->versions()->firstOrFail();
+        Storage::disk('local')->assertExists($version->disk_path);
+        Storage::disk('local')->assertMissing($version->representationPath());
+    }
+
     public function test_merging_copies_the_table_with_its_versions(): void
     {
         [$owner, $source] = $this->publish('first.csv', "x\n1\n2\n");

@@ -15,8 +15,20 @@ fi
 
 # Single-user mode: requests from this computer reach the container from the
 # Docker network's gateway, whose address differs between machines, so it is
-# found here unless FW_SINGLE_USER_NETWORKS is set. HTTP_BIND=127.0.0.1 keeps
-# other machines from reaching the port.
+# found here unless FW_SINGLE_USER_NETWORKS is set. Requests from other
+# machines arrive from that gateway too, and the Host header is theirs to set,
+# so only HTTP_BIND=127.0.0.1 keeps them out. compose.yml passes HTTP_BIND in.
+if [ "${FW_SINGLE_USER:-false}" = "true" ]; then
+    case "${HTTP_BIND:-}" in
+        127.*|::1|"[::1]"|localhost) ;;
+        *)
+            echo "FW_SINGLE_USER=true signs in every request that reaches the server, so it needs HTTP_BIND=127.0.0.1." >&2
+            echo "HTTP_BIND is ${HTTP_BIND:-not set}, which lets other machines on the network reach the port." >&2
+            echo "Set HTTP_BIND=127.0.0.1 in .env, or set FW_SINGLE_USER=false." >&2
+            exit 1
+            ;;
+    esac
+fi
 if [ "${FW_SINGLE_USER:-false}" = "true" ] && [ -z "$FW_SINGLE_USER_NETWORKS" ]; then
     gateway=$(ip route | awk '/^default/ { print $3; exit }')
     export FW_SINGLE_USER_NETWORKS="127.0.0.1/32,::1/128${gateway:+,$gateway/32}"

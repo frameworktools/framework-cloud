@@ -83,6 +83,9 @@ class Project extends Model
         static::forceDeleting(function (Project $project) {
             Document::withTrashed()->where('project_id', $project->id)->get()->each->forceDelete();
             $project->tokens()->delete();
+            if ($project->public_download_key) {
+                self::deletePublicDownloads($project->public_download_key);
+            }
         });
     }
 
@@ -141,8 +144,8 @@ class Project extends Model
     {
         if (! $on) {
             // A kept zip goes too, so links already handed out stop working
-            if ($this->public_download_key && ContentWorker::on()) {
-                Storage::disk(ContentWorker::disk())->deleteDirectory(self::publicDownloadFolder($this->public_download_key));
+            if ($this->public_download_key) {
+                self::deletePublicDownloads($this->public_download_key);
             }
             $this->forceFill(['public_download_key' => null])->save();
 
@@ -159,6 +162,14 @@ class Project extends Model
 
         $this->public_download_key ??= Str::random(32);
         $this->save();
+    }
+
+    /** Remove the zips kept for a public download link. */
+    public static function deletePublicDownloads(string $key): void
+    {
+        if (ContentWorker::on()) {
+            Storage::disk(ContentWorker::disk())->deleteDirectory(self::publicDownloadFolder($key));
+        }
     }
 
     /** Where the content Worker's bucket keeps a public download's zips, one per commit. */

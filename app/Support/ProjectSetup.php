@@ -7,6 +7,7 @@ use App\Models\FacetVersion;
 use App\Models\Project;
 use App\Models\Skill;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -113,6 +114,16 @@ class ProjectSetup
      * @param  \Closure(array<string, mixed>): array<string, mixed>  $change
      */
     public static function resolveWith(Project $project, string $field, \Closure $change): void
+    {
+        // Parallel changes (two agent calls at once) apply one after the other, each to the other's result
+        DB::transaction(function () use ($project, $field, $change) {
+            Project::withoutGlobalScopes()->whereKey($project->id)->lockForUpdate()->first();
+            $project->refresh();
+            self::resolveLocked($project, $field, $change);
+        });
+    }
+
+    private static function resolveLocked(Project $project, string $field, \Closure $change): void
     {
         $project->loadMissing('user', 'blueprintVersion.blueprint.owner');
         $blueprint = $project->blueprintVersion?->blueprint;

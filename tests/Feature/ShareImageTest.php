@@ -87,6 +87,45 @@ class ShareImageTest extends TestCase
         }
     }
 
+    /** A grayscale PNG of any size, written row by row so the test stays small. */
+    private static function blankPng(int $width, int $height): string
+    {
+        $chunk = fn (string $type, string $data) => pack('N', strlen($data)).$type.$data.pack('N', crc32($type.$data));
+        $deflate = deflate_init(ZLIB_ENCODING_DEFLATE);
+        $row = str_repeat("\0", $width + 1);
+        $idat = '';
+        for ($y = 0; $y < $height; $y++) {
+            $idat .= deflate_add($deflate, $row, ZLIB_NO_FLUSH);
+        }
+        $idat .= deflate_add($deflate, '', ZLIB_FINISH);
+
+        return "\x89PNG\r\n\x1a\n".$chunk('IHDR', pack('NNCCCCC', $width, $height, 8, 0, 0, 0, 0)).$chunk('IDAT', $idat).$chunk('IEND', '');
+    }
+
+    private function figure(Document $document): ?\Imagick
+    {
+        return (new \ReflectionMethod(ShareImage::class, 'figure'))->invoke(null, $document->latestVersion());
+    }
+
+    public function test_huge_and_many_frame_figures_are_not_read(): void
+    {
+        $this->assertInstanceOf(\Imagick::class, $this->figure($this->publish('small.png', self::blankPng(800, 600))));
+
+        $huge = $this->publish('huge.png', self::blankPng(8000, 6000));
+        $this->assertLessThan(200_000, strlen(Storage::disk('local')->get($huge->latestVersion()->entryPath())));
+        $this->assertNull($this->figure($huge));
+
+        $gif = new \Imagick;
+        for ($i = 0; $i < 150; $i++) {
+            $gif->newImage(2, 2, 'white', 'gif');
+        }
+        $this->assertNull($this->figure($this->publish('frames.gif', $gif->getImagesBlob())));
+
+        // The card still draws, with the title alone
+        $png = $this->get(ShareImage::url($huge->latestVersion()))->assertOk()->getContent();
+        $this->assertSame([1200, 630], array_slice(getimagesizefromstring($png), 0, 2));
+    }
+
     public function test_private_and_password_protected_artifacts_have_none(): void
     {
         $private = $this->publish('private.dagitty', 'dag { a -> b }', 'private');

@@ -2,7 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Models\Blueprint;
 use App\Models\Document;
+use App\Models\Facet;
+use App\Models\FacetVersion;
 use App\Models\InstanceSetting;
 use App\Models\LedgerEntry;
 use App\Models\Project;
@@ -113,6 +116,71 @@ class AccountDeletionTest extends TestCase
         Storage::disk('local')->assertExists($document->latestVersion()->disk_path);
         $this->assertSame(1, Setting::where('owner_id', $other->id)->count());
         $this->assertSame(2, PersonalAccessToken::count());
+    }
+
+    private function piece(User $user, string $kind, string $key, array $layer): Facet
+    {
+        $facet = Facet::create(['user_id' => $user->id, 'key' => $key, 'kind' => $kind, 'name' => ucfirst($key), 'visibility' => 'public']);
+        $facet->publishVersion(['layer' => $layer]);
+
+        return $facet;
+    }
+
+    public function test_deleting_an_account_removes_its_blueprints_and_the_pieces_they_use(): void
+    {
+        $user = User::factory()->create();
+        $structure = $this->piece($user, 'structure', 'lab', ['type' => 'project']);
+        $set = $this->piece($user, 'package_set', 'models', ['packages' => ['r' => ['brms']]]);
+        $blueprint = Blueprint::factory()->create(['user_id' => $user->id]);
+        $version = $blueprint->publish($structure->latestVersion, [$set->latestVersion->id]);
+        Project::factory()->for($user)->create(['blueprint_version_id' => $version->id]);
+
+        $this->actingAs($user)
+            ->delete('/account/account', ['confirm_email' => $user->email])
+            ->assertRedirect('/');
+
+        $this->assertModelMissing($user);
+        $this->assertModelMissing($blueprint);
+        $this->assertSame(0, Facet::whereNotNull('user_id')->count());
+        $this->assertSame(0, DB::table('blueprint_versions')->count());
+    }
+
+    public function test_pieces_other_accounts_use_move_to_those_accounts(): void
+    {
+        $user = User::factory()->create();
+        $other = User::factory()->create();
+        $structure = $this->piece($user, 'structure', 'lab', ['type' => 'project']);
+        $set = $this->piece($user, 'package_set', 'models', ['packages' => ['r' => ['brms']]]);
+        $set->publishVersion(['layer' => ['packages' => ['r' => ['brms', 'cmdstanr']]]]);
+        $unused = $this->piece($user, 'skill_set', 'unused', []);
+        $first = $set->versions()->first();
+        $blueprint = Blueprint::factory()->create(['user_id' => $other->id]);
+        $version = $blueprint->publish($structure->latestVersion, [$first->id]);
+        $project = Project::factory()->for($other)->create([
+            'composition' => ['structure_version_id' => $structure->latestVersion->id, 'piece_version_ids' => [$first->id]],
+        ]);
+
+        $this->actingAs($user)
+            ->delete('/account/account', ['confirm_email' => $user->email])
+            ->assertRedirect('/');
+
+        $this->assertModelMissing($user);
+        $this->assertModelMissing($unused);
+        $version->refresh();
+        $base = $version->base;
+        $piece = FacetVersion::find($version->facetVersions()->first()->id);
+        $this->assertSame($other->id, $base->facet->user_id);
+        $this->assertSame(['type' => 'project'], $base->layer);
+        $this->assertSame($other->id, $piece->facet->user_id);
+        $this->assertSame('private', $piece->facet->visibility);
+        $this->assertSame(1, $piece->version);
+        $this->assertSame(['packages' => ['r' => ['brms']]], $piece->layer);
+        $this->assertSame(2, $piece->facet->versions()->count());
+        $this->assertSame(
+            ['structure_version_id' => $base->id, 'piece_version_ids' => [$piece->id]],
+            $project->refresh()->composition,
+        );
+        $this->assertSame(2, Facet::where('user_id', $other->id)->count());
     }
 
     public function test_deletion_needs_the_account_email(): void

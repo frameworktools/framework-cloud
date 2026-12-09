@@ -104,19 +104,27 @@ class LoginToken extends Model
      */
     public static function consumeCode(int $id, string $code): ?User
     {
-        $token = static::query()->whereKey($id)->whereNotNull('code_hash')->whereNull('used_at')->where('expires_at', '>', now())->first();
-
-        if (! $token || $token->attempts >= self::MAX_CODE_ATTEMPTS) {
+        $open = fn () => static::query()->whereKey($id)->whereNotNull('code_hash')->whereNull('used_at')->where('expires_at', '>', now());
+        $token = $open()->first();
+        if (! $token) {
+            return null;
+        }
+        // Each guess takes an attempt before it is checked, so parallel guesses can't exceed the limit
+        if ($open()->where('attempts', '<', self::MAX_CODE_ATTEMPTS)->increment('attempts') !== 1) {
             return null;
         }
         if (! hash_equals($token->code_hash, self::hashCode(preg_replace('/\D/', '', $code)))) {
-            $token->increment('attempts');
-
             return null;
         }
-        $token->forceFill(['used_at' => now()])->save();
 
-        return $token->user;
+        return self::markUsed($token) ? $token->user : null;
+    }
+
+    /** Use the token up, unless a parallel request already did. */
+    private static function markUsed(self $token): bool
+    {
+        return static::query()->whereKey($token->id)->whereNull('used_at')->where('expires_at', '>', now())
+            ->update(['used_at' => now()]) === 1;
     }
 
     private static function hashCode(string $code): string
@@ -131,11 +139,9 @@ class LoginToken extends Model
     {
         $token = static::usable($plain)->first();
 
-        if (! $token) {
+        if (! $token || ! self::markUsed($token)) {
             return null;
         }
-
-        $token->forceFill(['used_at' => now()])->save();
 
         return $token->user;
     }
