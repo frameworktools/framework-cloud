@@ -34,7 +34,7 @@ class ProjectLayers
         // Retired package skills become their successors on the way out, so a
         // project resolved before a retirement still scaffolds
         if ($project->resolved) {
-            return PackageSkills::upgrade(json_decode($project->resolved, true));
+            return PackageSkills::upgrade(self::withoutGitFiles(json_decode($project->resolved, true)));
         }
 
         $project->loadMissing('user', 'blueprintVersion.blueprint.owner', 'blueprintVersion.base.facet.owner', 'blueprintVersion.facetVersions.facet.owner');
@@ -256,6 +256,8 @@ class ProjectLayers
             $layers = $language === 'stata' ? self::stataPackageList($layers) : self::withoutStyle($layers);
         }
 
+        $layers = self::withoutGitFiles(['layers' => $layers])['layers'];
+
         $envelope = [
             'spec_version' => 1,
             'name' => $name,
@@ -281,6 +283,21 @@ class ProjectLayers
                 // What the project was built from: the structure, pieces, and blueprint, not the person's or project's own layers
                 'fragments' => array_values(array_map(fn (array $l) => Arr::only($l, ['kind', 'key', 'version']), array_filter($layers, fn (array $l) => in_array($l['kind'] ?? null, ['base', 'facet', 'blueprint'], true)))),
             ];
+        }
+
+        return $envelope;
+    }
+
+    /**
+     * An envelope without files in a .git folder. Layers can't add them now,
+     * and this keeps any stored before that out of every project.
+     */
+    public static function withoutGitFiles(array $envelope): array
+    {
+        foreach (is_array($envelope['layers'] ?? null) ? $envelope['layers'] : [] as $i => $entry) {
+            if (is_array($entry['layer'] ?? null)) {
+                $envelope['layers'][$i]['layer'] = Trust::withoutGitFiles($entry['layer']);
+            }
         }
 
         return $envelope;

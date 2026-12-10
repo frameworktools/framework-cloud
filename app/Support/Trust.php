@@ -14,6 +14,9 @@ use Illuminate\Support\Arr;
  *   from someone else's blueprint or piece: R and Python startup files,
  *   Framework's scaffold scripts, CI workflows, editor tasks, environment
  *   hooks, git internals, and agent settings.
+ * - Nothing writes into git's own folder, whoever owns the content: a
+ *   .git/config or hook runs commands wherever git runs in the project,
+ *   the scaffolder included.
  */
 class Trust
 {
@@ -59,6 +62,44 @@ class Trust
         }
         if (($layer['files'] ?? null) === []) {
             unset($layer['files']);
+        }
+
+        return $layer;
+    }
+
+    /**
+     * Whether a path is a .git folder or inside one, at any depth. Compared
+     * in lower case, with backslashes as slashes, and with the trailing dots
+     * and spaces Windows drops, as the R package's schema does.
+     */
+    public static function isGitPath(string $path): bool
+    {
+        foreach (explode('/', strtolower(str_replace('\\', '/', $path))) as $segment) {
+            if (rtrim($segment, '. ') === '.git') {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** A layer without files, its own or its skills', that would land in a .git folder. */
+    public static function withoutGitFiles(array $layer): array
+    {
+        foreach (array_keys(is_array($layer['files'] ?? null) ? $layer['files'] : []) as $path) {
+            if (self::isGitPath((string) $path)) {
+                unset($layer['files'][$path]);
+            }
+        }
+        if (($layer['files'] ?? null) === []) {
+            unset($layer['files']);
+        }
+        foreach (is_array($layer['skills'] ?? null) ? $layer['skills'] : [] as $name => $skill) {
+            foreach (array_keys(is_array($skill['files'] ?? null) ? $skill['files'] : []) as $path) {
+                if (self::isGitPath((string) $path)) {
+                    unset($layer['skills'][$name]['files'][$path]);
+                }
+            }
         }
 
         return $layer;
