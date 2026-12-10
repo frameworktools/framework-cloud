@@ -57,15 +57,15 @@ return [
         // never a branch, so a repo's scaffold is reproducible. Bump it here
         // deliberately; the env var overrides it, and an empty one turns
         // GitHub scaffolding off.
-        'framework_sha' => env('GITHUB_FRAMEWORK_SHA', 'c88373b32ad489ce8d75fe240cec7275317e3473'),
+        'framework_sha' => env('GITHUB_FRAMEWORK_SHA', 'bebe0b44c00df088813d32432959d2e8c03bb561'),
         // The framework-py commit that scaffolds Python projects. Empty turns
         // Python scaffolding on GitHub off.
-        'framework_py_sha' => env('GITHUB_FRAMEWORK_PY_SHA', '59533097ab334b812be3af2bd62895c855afa1ba'),
+        'framework_py_sha' => env('GITHUB_FRAMEWORK_PY_SHA', 'fdc627c315f4fb695a281cfc9350477793449849'),
         // The fw release that scaffolds Stata projects. Empty turns Stata
         // scaffolding on GitHub off. The workflow checks the download against
         // fw_sha256 when it is set, and otherwise against the release's
         // checksums file.
-        'fw_version' => env('GITHUB_FW_VERSION', '0.8.2'),
+        'fw_version' => env('GITHUB_FW_VERSION', '0.8.10'),
         'fw_sha256' => env('GITHUB_FW_SHA256'),
     ],
 

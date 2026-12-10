@@ -1,5 +1,5 @@
 {
-    "commit": "c88373b32ad489ce8d75fe240cec7275317e3473",
+    "commit": "bebe0b44c00df088813d32432959d2e8c03bb561",
     "files": {
         "conformance/create/python/bare-jupyter.json": {
             "source": "inst/conformance/create/python/bare-jupyter.json",
@@ -63,67 +63,67 @@
         },
         "conformance/create/r/bare-jupyter.json": {
             "source": "inst/conformance/create/r/bare-jupyter.json",
-            "sha256": "16e90604dc5be91c129721e4f33cbbbaaf6db085159c49be760698a29a8f4c1f"
+            "sha256": "35ed5b0307bda9d141314bff2068b65d6862c61e99b8f4278b19eee46767b093"
         },
         "conformance/create/r/bare-quarto.json": {
             "source": "inst/conformance/create/r/bare-quarto.json",
-            "sha256": "84ecccf980afe26e2b18de19bdb4ea941c3107e3f913b2c2cba07bd2f20b13d9"
+            "sha256": "c5c9890f85d3d73aea42b4994e9295649e8be9e0bf658a56455d41600ee6a56f"
         },
         "conformance/create/r/bare-scripts.json": {
             "source": "inst/conformance/create/r/bare-scripts.json",
-            "sha256": "d96380a400bdd69684462efe85503142ea8a0a6e98e00b5886dffb49d981f7a6"
+            "sha256": "8aab8efdef47bcccbc7327582ccff48d4f0b8a8a56287a214c8835aacac26e4a"
         },
         "conformance/create/r/course-quarto.json": {
             "source": "inst/conformance/create/r/course-quarto.json",
-            "sha256": "c1b971617c8e65a5bd73624d7ffc59a19eda5dbc6f1ffc053c43c26137147134"
+            "sha256": "7d3361bf793e8b43f2e9295006f25c27a360464394291fee66046d65d113c651"
         },
         "conformance/create/r/presentation-quarto.json": {
             "source": "inst/conformance/create/r/presentation-quarto.json",
-            "sha256": "c93a1464fb8c434afca1041799b2df0d1000ee7a58a80edfe96e9473fc6b215b"
+            "sha256": "ad316e3b84f796bb68d2d35f671afde680927d0892d3d7790c92a1f7e2bb22ca"
         },
         "conformance/create/r/project-jupyter.json": {
             "source": "inst/conformance/create/r/project-jupyter.json",
-            "sha256": "b7f465b530fcb334c4d3b8cf65c7a3331c4998fe108906c9b49fedab8de8799b"
+            "sha256": "1542aced3ec0f584328242f16229512321aafbffa1be2fc22393e1eb01db7816"
         },
         "conformance/create/r/project-quarto-both.json": {
             "source": "inst/conformance/create/r/project-quarto-both.json",
-            "sha256": "4d63b3b5c02defbb10f9939e68106dc6e7179345e702df7e4e00b37c34c7fbf6"
+            "sha256": "5d20f8461e58e7f1f6cdda3d96c2efba65b5f210b24eeac8f01f011fdbb51b07"
         },
         "conformance/create/r/project-quarto-no-agents.json": {
             "source": "inst/conformance/create/r/project-quarto-no-agents.json",
-            "sha256": "13975bf32a8c7ca344199b1ac3f5b10eec35ee652b4f48fdb48079b3d194486b"
+            "sha256": "c2657919714b7285d5190868afc79af4a88a8dd55f3109bca033831e8da48353"
         },
         "conformance/create/r/project-quarto-none.json": {
             "source": "inst/conformance/create/r/project-quarto-none.json",
-            "sha256": "db38147ce88325d7b888268ecf87ab761b949b1ff435874199fac293e25376dd"
+            "sha256": "7dc09c536fdbb1521ef32a5a754ea338a9000ecb40edf7719e4342f21d0e3ea7"
         },
         "conformance/create/r/project-quarto-rmarkdown.json": {
             "source": "inst/conformance/create/r/project-quarto-rmarkdown.json",
-            "sha256": "9ff86d626022bc40600a916dda8a6bdebc1fdeff4496d7832c5da316625ca5d4"
+            "sha256": "a1da68ea663088f290ab9665aa6e3549e0d658680292a53d54d8adbb985551ec"
         },
         "conformance/create/r/project-quarto-rstudio.json": {
             "source": "inst/conformance/create/r/project-quarto-rstudio.json",
-            "sha256": "fb717828fcdf0bcc6cfc35f65db30cb81357bb555101d524f1173ed1c711765d"
+            "sha256": "d3090d2b96b1f6f4c410b75dd82c53a840392326c9edd294060b10b84dcc7689"
         },
         "conformance/create/r/project-quarto.json": {
             "source": "inst/conformance/create/r/project-quarto.json",
-            "sha256": "909f979e87da941638d925826af5a2d6ffa1e3121a2159df6aad4747511b886a"
+            "sha256": "9d3023816647f0569083375cccf7ea7ee0a1f87efd8442ea162fde37b3784c21"
         },
         "conformance/create/r/project-scripts.json": {
             "source": "inst/conformance/create/r/project-scripts.json",
-            "sha256": "a52172461e9ae46a1a73737e492acbe8da16ca6d704742f8a3df3da5ec86ba37"
+            "sha256": "dd7064b4544df512e65973fd9f4c97809a8433c69ac270f70ec83e5920ba093e"
         },
         "conformance/create/r/project_sensitive-jupyter.json": {
             "source": "inst/conformance/create/r/project_sensitive-jupyter.json",
-            "sha256": "43bd4c7ce587f49ae601078d053c32df12125e2a7690372c0ae337b72123e38c"
+            "sha256": "cfdcee427e302176242ec8eb4873ddd2a0fc576e0e1995ab75ef74f263725979"
         },
         "conformance/create/r/project_sensitive-quarto.json": {
             "source": "inst/conformance/create/r/project_sensitive-quarto.json",
-            "sha256": "f74e912a806e19d3be8f9c33506a7c68f3eca60994ca99e6d5ebbf21a3547f46"
+            "sha256": "b9a04b06ac9a95e05a41b3e54a81198b77fbe09f2af2d034ed83f753b15a7d91"
         },
         "conformance/create/r/project_sensitive-scripts.json": {
             "source": "inst/conformance/create/r/project_sensitive-scripts.json",
-            "sha256": "bb8f5940db93649740f145b14261d1b5ce8a43499bf3cfc75d705293b87e7aea"
+            "sha256": "21c5c5ceb8463dbeff49302a24f9cc340e3598f85a1a74a4491cd74bcc13967c"
         },
         "conformance/create/stata/bare-scripts.json": {
             "source": "inst/conformance/create/stata/bare-scripts.json",
@@ -167,7 +167,7 @@
         },
         "features/targets.json": {
             "source": "inst/features/targets.json",
-            "sha256": "cef009f74f591727572d42b9c58df4ca36e7fae2b107b359f4ba12209991ef2c"
+            "sha256": "2dea2063653cc960672a55d633ae5da5f3b471d905e77d64c3949d2f6b5531ce"
         },
         "features/uv.json": {
             "source": "inst/features/uv.json",

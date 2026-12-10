@@ -10,11 +10,11 @@
 # Each tool is pinned to a commit. Change the pins here and rebuild to move
 # them; all three are public repositories under github.com/frameworktools.
 
-ARG FW_REF=6415f2058e6c88b76dacd217ffc7d0fee69d672d
+ARG FW_REF=1e897d02c1ce8b4c0ab9273475d8389aa4e1e62e
 # The release FW_REF is tagged as, so fw --version reports it
-ARG FW_VERSION=0.8.2
-ARG FRAMEWORK_REF=c88373b32ad489ce8d75fe240cec7275317e3473
-ARG FRAMEWORK_PY_REF=59533097ab334b812be3af2bd62895c855afa1ba
+ARG FW_VERSION=0.8.10
+ARG FRAMEWORK_REF=bebe0b44c00df088813d32432959d2e8c03bb561
+ARG FRAMEWORK_PY_REF=fdc627c315f4fb695a281cfc9350477793449849
 
 # 1. fw, built from source at its pin
 FROM golang:1.27 AS fw
