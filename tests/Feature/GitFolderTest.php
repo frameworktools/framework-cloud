@@ -171,4 +171,13 @@ class GitFolderTest extends TestCase
         // The blueprint makes projects again
         (new Resolver($user))->resolve(['name' => 'Mine', 'blueprint' => $blueprint->fresh()->handle]);
     }
+
+    public function test_a_layer_without_git_files_is_left_as_stored(): void
+    {
+        $layer = ['files' => [], 'skills' => []];
+
+        $this->assertSame($layer, \App\Support\Trust::withoutGitFiles($layer));
+        $this->assertSame(['files' => ['README.md' => 'x']], \App\Support\Trust::withoutGitFiles(['files' => ['README.md' => 'x', '.git/config' => 'y']]));
+        $this->assertSame([], \App\Support\Trust::withoutGitFiles(['files' => ['.git/config' => 'y']]));
+    }
 }

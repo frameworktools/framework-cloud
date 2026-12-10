@@ -86,12 +86,15 @@ class Trust
     /** A layer without files, its own or its skills', that would land in a .git folder. */
     public static function withoutGitFiles(array $layer): array
     {
+        $removed = false;
         foreach (array_keys(is_array($layer['files'] ?? null) ? $layer['files'] : []) as $path) {
             if (self::isGitPath((string) $path)) {
                 unset($layer['files'][$path]);
+                $removed = true;
             }
         }
-        if (($layer['files'] ?? null) === []) {
+        // Only a list this emptied goes; a layer stored with files: [] stays as it was
+        if ($removed && $layer['files'] === []) {
             unset($layer['files']);
         }
         foreach (is_array($layer['skills'] ?? null) ? $layer['skills'] : [] as $name => $skill) {
