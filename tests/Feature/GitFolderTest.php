@@ -176,8 +176,8 @@ class GitFolderTest extends TestCase
     {
         $layer = ['files' => [], 'skills' => []];
 
-        $this->assertSame($layer, \App\Support\Trust::withoutGitFiles($layer));
-        $this->assertSame(['files' => ['README.md' => 'x']], \App\Support\Trust::withoutGitFiles(['files' => ['README.md' => 'x', '.git/config' => 'y']]));
-        $this->assertSame([], \App\Support\Trust::withoutGitFiles(['files' => ['.git/config' => 'y']]));
+        $this->assertSame($layer, Trust::withoutGitFiles($layer));
+        $this->assertSame(['files' => ['README.md' => 'x']], Trust::withoutGitFiles(['files' => ['README.md' => 'x', '.git/config' => 'y']]));
+        $this->assertSame([], Trust::withoutGitFiles(['files' => ['.git/config' => 'y']]));
     }
 }
