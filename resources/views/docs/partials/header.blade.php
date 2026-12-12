@@ -61,7 +61,7 @@
         </div>
 
         <div class="flex shrink-0 items-center gap-1 sm:gap-2">
-            <nav class="hidden items-center gap-0.5 rounded-lg bg-slate-100 p-0.5 text-sm md:flex dark:bg-slate-800" aria-label="Products">
+            <nav class="hidden items-center gap-0.5 rounded-lg bg-slate-100 p-1 text-sm md:flex dark:bg-slate-800" aria-label="Products">
                 @foreach (Products::switcher($product) as $other => $label)
                     <a href="{{ Products::docsUrl($other) }}" @if ($other === $product) aria-current="page" @endif
                        @class([

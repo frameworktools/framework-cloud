@@ -220,6 +220,16 @@ html.dark { color-scheme: dark; }
     background: radial-gradient(ellipse at 78% 0%, #ce432f26, transparent 65%), linear-gradient(var(--color-slate-900), var(--color-slate-950) 50%);
 }
 .bg-terminal { --color-emerald-300: #99deca; }
+.landing-page {
+    --color-terminal: #201f1f;
+}
+.landing-page .bg-terminal code {
+    color: #f4f2ed;
+    --color-sky-300: #f1c58d;
+    --color-emerald-300: #b7d3ae;
+    --color-amber-200: #e6b4a0;
+    --color-violet-300: #dbb7b5;
+}
 
 /* Keep a narrow line-number gutter inside the code panel. */
 [data-demo-code] code > span {

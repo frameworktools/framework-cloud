@@ -244,7 +244,7 @@
                                                 <div class="mt-2 space-y-2">
                                                     @foreach ($blocks as $block)
                                                         @php([$file, $code] = $block)
-                                                        <div @class(['overflow-hidden rounded-lg bg-terminal ring-1 ring-slate-400/20', 'opacity-80' => $loop->parent->first])>
+                                                        <div class="overflow-hidden rounded-lg bg-terminal ring-1 ring-slate-400/20">
                                                             @if ($file)
                                                                 <p class="border-b border-white/10 px-3 py-1.5 font-mono text-[0.7rem] text-slate-400">{{ $file }}</p>
                                                             @endif

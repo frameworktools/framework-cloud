@@ -1,53 +1,46 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { anchoredCurve, flipperUpdates, orderObservations, progressAfterMove } from '../../resources/js/landing-bayes.js';
+import { observationPositions } from '../../resources/js/landing-bayes.js';
 
-test('relative motion adjusts the last fit and reverses immediately at either limit', () => {
-    assert.equal(progressAfterMove(0.5, 0, 800), 0.5);
-    assert.equal(progressAfterMove(0.5, 100, 800), 0.75);
-    assert.equal(progressAfterMove(0.5, -100, 800), 0.25);
-    assert.equal(progressAfterMove(0.75, 200, 800), 1);
-    assert.equal(progressAfterMove(1, -20, 800), 0.95);
-    assert.equal(progressAfterMove(0.25, -200, 800), 0);
-    assert.equal(progressAfterMove(0, 20, 800), 0.05);
+const csv = readFileSync(new URL('../../resources/examples/homepage/penguins.csv', import.meta.url), 'utf8');
+const rows = csv.trim().split('\n').slice(1).map(line => {
+    const [species,,,, length, mass,, year] = line.split(',');
+    return [species, Number(length), Number(mass), year];
+}).filter(([, length, mass]) => length && mass);
+
+test('the hover sample reaches both margins and stays inside the grid', () => {
+    const dots = observationPositions(rows);
+    assert.ok(dots.every(({ x, y }) => x > 0 && x < 1000 && y > 0 && y < 1000));
+    for (const side of [dots.filter(d => d.x < 50), dots.filter(d => d.x > 950)]) {
+        assert.ok(side.some(d => d.y > 250 && d.y < 550));
+        assert.ok(side.some(d => d.y > 600));
+    }
 });
 
-test('measurements within a species-year share the group variance', () => {
-    const updates = flipperUpdates([[0, 180, 3000, 2007], [0, 190, 3500, 2007]]);
-    assert.equal(updates[1].likelihood.mean, 185);
-    assert.ok(Math.abs(updates[1].likelihood.sd ** 2 - (196 + 49 / 2)) < 1e-10);
-    assert.ok(updates[1].posterior.sd < updates[0].posterior.sd);
-});
-
-test('all 342 measurements give the same fit as the full covariance calculation, regardless of replay order', () => {
-    const csv = readFileSync(new URL('../../resources/examples/homepage/penguins.csv', import.meta.url), 'utf8');
-    const rows = csv.trim().split('\n').slice(1).map(line => {
-        const [species,,,, length, mass,, year] = line.split(',');
-        return [['Adelie', 'Chinstrap', 'Gentoo'].indexOf(species), Number(length), Number(mass), Number(year)];
-    }).filter(([, length, mass]) => length && mass);
+test('the three fixed SVG curves represent the complete penguin fit', () => {
     assert.equal(rows.length, 342);
-    const replay = orderObservations(rows);
-    assert.equal(replay.length, rows.length);
-    assert.deepEqual(new Set(replay), new Set(rows));
-    assert.equal(new Set(replay.slice(0, 18).map(row => row[0])).size, 3);
-    const fits = flipperUpdates(replay);
-    for (const key of ['likelihood', 'posterior']) {
-        const opening = fits[17][key], final = fits.at(-1)[key];
-        const curve = progress => anchoredCurve(opening, final, progress);
-        assert.equal(curve(0).sd, opening.sd);
-        assert.deepEqual(curve(1), final);
-        for (let i = 1; i <= 100; i++) {
-            assert.equal(curve(i / 100).mean, final.mean);
-            assert.ok(curve(i / 100).sd < curve((i - 1) / 100).sd);
-        }
+    // Species-year means have between-group variance 14² and sampling variance 7²/n.
+    const groups = Map.groupBy(rows, ([species, , , year]) => species + year);
+    let precision = 0, weightedSum = 0;
+    for (const group of groups.values()) {
+        const mean = group.reduce((sum, row) => sum + row[1], 0) / group.length;
+        const weight = 1 / (196 + 49 / group.length);
+        precision += weight;
+        weightedSum += weight * mean;
     }
-    // Reference fit with covariance 49 I + 196 Z Z', Z indicating species-year.
-    for (const sequence of [rows, [...rows].reverse(), replay]) {
-        const { likelihood, posterior } = flipperUpdates(sequence).at(-1);
-        assert.ok(Math.abs(likelihood.mean - 201.00757008) < 1e-7);
-        assert.ok(Math.abs(likelihood.sd - 4.68409601) < 1e-7);
-        assert.ok(Math.abs(posterior.mean - 197.04583377) < 1e-7);
-        assert.ok(Math.abs(posterior.sd - 4.10242428) < 1e-7);
+    const html = readFileSync(new URL('../../resources/views/components/landing-sketches.blade.php', import.meta.url), 'utf8');
+    function check(name, mean, sd) {
+        const transform = html.match(new RegExp('data-' + name + ' transform="([^"]+)"'))[1];
+        const [x, baseline, width, height] = transform.match(/[\d.]+/g).map(Number);
+        assert.equal(baseline, 100);
+        assert.ok(Math.abs(x - (mean - 161) * 20) < 0.001, name);
+        assert.ok(Math.abs(width - sd / 5) < 0.00001, name);
+        assert.ok(Math.abs(height - 4.1 / sd) < 0.00001, name);
     }
+    check('prior', 184, 8.5);
+    check('likelihood', weightedSum / precision, 1 / Math.sqrt(precision));
+    precision += 1 / 8.5 ** 2;
+    weightedSum += 184 / 8.5 ** 2;
+    check('posterior', weightedSum / precision, 1 / Math.sqrt(precision));
 });

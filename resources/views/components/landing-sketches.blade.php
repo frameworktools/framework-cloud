@@ -1,7 +1,9 @@
-{{-- Observations fill the hero. The densities sit below the copy on wide screens. --}}
+{{-- Confine the hover lens to the part of the hero where the square grid dominates. --}}
 <div data-bayes class="pointer-events-none absolute inset-0 text-sky-600 dark:text-sky-300">
-    <svg data-observations aria-hidden="true" class="absolute inset-0 size-full stroke-sky-600 stroke-[3px] opacity-0 motion-safe:transition-opacity motion-safe:duration-300 motion-safe:[&>circle]:transition-opacity dark:stroke-sky-300 lg:stroke-[4.5px]" viewBox="0 0 1000 1000" preserveAspectRatio="none"></svg>
-    <svg data-density aria-hidden="true" class="absolute bottom-0 left-0 h-24 w-4/5 overflow-visible opacity-25 lg:h-28 lg:w-[var(--prior-width,58%)]" viewBox="0 0 1000 100" preserveAspectRatio="none" fill="none" stroke="url(#density-brand)">
+    <div class="absolute inset-x-0 bottom-0 h-[46%] max-h-[352px] [mask-image:linear-gradient(to_top,black_132px,transparent)]">
+        <svg data-observations aria-hidden="true" class="size-full stroke-sky-600 stroke-[4.5px] opacity-0 motion-safe:transition-opacity motion-safe:duration-300 dark:stroke-sky-300" stroke-opacity=".22" viewBox="0 0 1000 1000" preserveAspectRatio="none"></svg>
+    </div>
+    <svg data-density aria-hidden="true" class="absolute bottom-0 left-0 h-20 w-[92%] overflow-visible opacity-25 lg:h-[124px] lg:w-[calc(50%+7rem)]" viewBox="0 0 1000 100" preserveAspectRatio="none" fill="none" stroke="url(#density-brand)">
         <defs>
             {{-- Ease each stroke into the divider over its last standard deviation. --}}
             @foreach (['brand' => 'text-sky-600 dark:text-sky-300', 'neutral' => 'text-[#626779] dark:text-[#c2c7d3]'] as $id => $color)
@@ -20,9 +22,10 @@
             @endphp
             <polyline id="normal-curve" points="{{ implode(' ', $points) }}" vector-effect="non-scaling-stroke" stroke-linejoin="round" />
         </defs>
-        {{-- Desktop opening fit, visible even before the interactive module arrives. --}}
-        <use href="#normal-curve" transform="translate(500 100) scale(1.54545 .48235)" data-prior stroke-width="1.5" stroke-dasharray="5 5" />
-        <use href="#normal-curve" data-likelihood transform="translate(773.946 100) scale(1.50231 .49621)" stroke-width="1.7" stroke="url(#density-neutral)" />
-        <use href="#normal-curve" data-posterior transform="translate(640.851 100) scale(1.07722 .69202)" stroke-width="2" />
+        {{-- Fixed full-data fit from the penguins example, on a 161–211 mm axis.
+             Each normal has the same area. See tests/js/landing-bayes.test.mjs. --}}
+        <use href="#normal-curve" data-prior transform="translate(460 100) scale(1.7 .48235)" stroke-width="1.5" stroke-dasharray="5 5" />
+        <use href="#normal-curve" data-likelihood transform="translate(800.151 100) scale(.93682 .87530)" stroke-width="1.7" stroke="url(#density-neutral)" />
+        <use href="#normal-curve" data-posterior transform="translate(720.917 100) scale(.82048 .99941)" stroke-width="2" />
     </svg>
 </div>

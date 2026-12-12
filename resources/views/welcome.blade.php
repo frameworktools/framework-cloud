@@ -22,16 +22,26 @@
     <x-theme-script />
     @vite(['resources/css/app.css'])
 </head>
-<body class="bg-white text-slate-900 antialiased dark:bg-slate-950 dark:text-slate-100">
+<body class="landing-page bg-white text-slate-900 antialiased dark:bg-slate-950 dark:text-slate-100">
     <a href="#content" class="sr-only rounded-md bg-white px-4 py-2 text-sm font-medium text-slate-900 shadow-lg ring-1 ring-slate-900/10 focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] dark:bg-slate-800 dark:text-white">Skip to content</a>
 
 
 
     <div class="landing-hero relative overflow-x-clip border-b border-sky-900/10 text-slate-900 dark:border-white/10 dark:text-slate-50">
     <div class="pointer-events-none absolute inset-0 bg-[radial-gradient(40%_60%_at_85%_20%,rgba(255,255,255,0.9),transparent_70%),radial-gradient(30%_45%_at_65%_75%,rgba(255,255,255,0.7),transparent_70%)] dark:hidden"></div>
-    <div aria-hidden="true" class="pointer-events-none absolute inset-0 text-slate-600 dark:text-slate-300 [mask-image:linear-gradient(transparent_6%,black_24%)]">
-        <div class="absolute inset-0 opacity-[0.05] dark:opacity-[0.06]" style="background-image:linear-gradient(currentColor 1px,transparent 1px),linear-gradient(90deg,currentColor 1px,transparent 1px);background-size:44px 44px;background-position:left bottom"></div>
-    </div>
+    <svg aria-hidden="true" class="pointer-events-none absolute inset-0 size-full text-sky-900 opacity-[0.085] dark:text-sky-200 dark:opacity-[0.08] [mask-image:radial-gradient(ellipse_75%_25%_at_50%_27%,#0005_40%,black)] lg:[mask-image:radial-gradient(ellipse_22rem_18rem_at_max(26%,calc(50%_-_20rem))_50%,#0005_40%,black)]">
+        <defs>
+            {{-- Bisect each brick as the pattern approaches the curves. Keep the bottom three rows square. --}}
+            <pattern id="hero-bricks" patternUnits="userSpaceOnUse" y="100%" width="88" height="88">
+                <path d="M0 .5H88 M0 44.5H88 M.5 0V44 M44.5 44V88" fill="none" stroke="currentColor" shape-rendering="crispEdges" />
+            </pattern>
+            <pattern id="hero-divisions" patternUnits="userSpaceOnUse" y="100%" width="88" height="88">
+                <path d="M44.5 0V44 M.5 44V88" stroke="currentColor" shape-rendering="crispEdges" />
+            </pattern>
+        </defs>
+        <rect width="100%" height="100%" fill="url(#hero-bricks)" />
+        <rect width="100%" height="100%" fill="url(#hero-divisions)" class="[mask-image:linear-gradient(to_top,black_132px,transparent_62%)]" />
+    </svg>
     <x-site-header overlay />
 
     <section id="content" tabindex="-1" class="relative focus:outline-none" aria-labelledby="hero-title">

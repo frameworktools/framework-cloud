@@ -7,8 +7,8 @@ import adjusted from '../examples/homepage/penguin-model-v2.json';
 const names = ['Adelie', 'Chinstrap', 'Gentoo'];
 const palette = ['#2395df', '#ed932a', '#0bb49c'];
 const rows = csv.trim().split('\n').slice(1).map(row => row.split(','));
-const data = rows.map(([species,,,, length, mass,, year]) => {
-    return [names.indexOf(species), Number(length), Number(mass), Number(year)];
+const data = rows.map(([species,,,, length, mass]) => {
+    return [names.indexOf(species), Number(length), Number(mass)];
 }).filter(([, length, mass]) => length && mass);
 
 export function initBackground(plot) {
