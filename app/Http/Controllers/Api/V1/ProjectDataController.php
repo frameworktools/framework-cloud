@@ -3,9 +3,11 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Models\Project;
 use App\Support\ProjectData;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 /**
@@ -53,19 +55,22 @@ class ProjectDataController extends Controller
             'entries.*.delimiter.in' => 'A data entry\'s delimiter must be comma, tab, semicolon, or space.',
         ]);
 
-        $revision = ProjectData::for($project)['revision'];
-        if (($validated['base_revision'] ?? null) !== $revision && ! ($validated['force'] ?? false)) {
-            return response()->json([
-                'message' => 'The project\'s data registry changed on Framework Cloud since you last pulled. Pull first with pull_all() or fw pull, or push with force.',
-                'revision' => $revision,
-            ], 409);
-        }
+        return DB::transaction(function () use ($project, $validated) {
+            $project = Project::whereKey($project->id)->lockForUpdate()->firstOrFail();
+            $revision = ProjectData::for($project)['revision'];
+            if (($validated['base_revision'] ?? null) !== $revision && ! ($validated['force'] ?? false)) {
+                return response()->json([
+                    'message' => 'The project\'s data registry changed on Framework Cloud since you last pulled. Pull first with pull_all() or fw pull, or push with force.',
+                    'revision' => $revision,
+                ], 409);
+            }
 
-        return response()->json(ProjectData::push(
-            $project,
-            $validated['entries'],
-            (bool) ($validated['remove'] ?? false),
-            (bool) ($validated['dry_run'] ?? false),
-        ));
+            return response()->json(ProjectData::push(
+                $project,
+                $validated['entries'],
+                (bool) ($validated['remove'] ?? false),
+                (bool) ($validated['dry_run'] ?? false),
+            ));
+        });
     }
 }

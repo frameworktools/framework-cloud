@@ -72,3 +72,24 @@ test('removing the handler stops holding visits', () => {
     stop();
     assert.equal(router.visit('/reports'), true);
 });
+
+test('navigation also saves edits made during the final request', async () => {
+    const router = fakeRouter();
+    let edit = 1;
+    let saved = 0;
+    saveBeforeLeaving(router, {
+        busy: () => false,
+        unsaved: () => saved !== edit,
+        save: async () => {
+            const snapshot = edit;
+            await Promise.resolve();
+            edit = 2;
+            saved = snapshot;
+            return true;
+        },
+    });
+    router.visit('/reports');
+    await tick();
+    assert.equal(saved, 2);
+    assert.deepEqual(router.visits, ['/reports']);
+});

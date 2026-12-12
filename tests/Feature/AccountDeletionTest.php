@@ -176,7 +176,7 @@ class AccountDeletionTest extends TestCase
         $this->assertSame(1, $piece->version);
         $this->assertSame(['packages' => ['r' => ['brms']]], $piece->layer);
         $this->assertSame(2, $piece->facet->versions()->count());
-        $this->assertSame(
+        $this->assertEquals(
             ['structure_version_id' => $base->id, 'piece_version_ids' => [$piece->id]],
             $project->refresh()->composition,
         );

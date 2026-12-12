@@ -84,7 +84,7 @@ class DocumentsController extends Controller
     {
         $document = $this->documents($request)->with(['project.user', 'versions', 'linkedProjects:id,name,slug'])->findOrFail($document);
         $versions = $document->versions->isEmpty() ? collect([$document->latestVersion()]) : $document->versions;
-        $reports = Report::whereIn('project_id', [$document->project_id, ...$document->linkedProjects->pluck('id')])->get(['id', 'title', 'draft_blocks'])
+        $reports = Report::whereIn('project_id', $request->user()->projects()->select('id'))->get(['id', 'title', 'draft_blocks'])
             ->filter(fn (Report $report) => collect($report->draft_blocks ?? [])->contains(fn ($block) => (int) ($block['document_id'] ?? 0) === $document->id));
 
         return Inertia::render('Artifacts/Show', [

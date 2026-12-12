@@ -51,6 +51,7 @@ class ArtifactFlattener
             $document->forceFill([
                 'next_version_number' => max((int) $document->next_version_number, $highest + 1, 2),
                 'flattened_at' => now(),
+                'flattened_through' => max((int) $document->flattened_through, $highest),
             ])->save();
             $this->repin($document);
 

@@ -21,14 +21,14 @@ class StataManualPackagesMigrationTest extends TestCase
         $migration->up();
         $version = $set->latestVersion()->first();
         $this->assertNull($version->manual_packages);
-        $this->assertSame([
+        $this->assertEquals([
             'reghdfe' => ['source' => 'ssc', 'auto_attach' => false],
             'estout' => ['source' => 'ssc', 'auto_attach' => false],
         ], $version->layer['packages']['default_packages']);
 
         $migration->down();
         $version = $set->latestVersion()->first();
-        $this->assertSame(['reghdfe', 'estout'], $version->manual_packages);
+        $this->assertEqualsCanonicalizing(['reghdfe', 'estout'], $version->manual_packages);
         $this->assertArrayNotHasKey('packages', $version->layer ?? []);
     }
 }

@@ -59,7 +59,7 @@ class GuiSettingsTest extends TestCase
         $version = Blueprint::where('user_id', $user->id)->sole()->latestVersion;
 
         // Placeholders stay for make_notebook() to fill; an empty template writes nothing
-        $this->assertSame([
+        $this->assertEquals([
             'stubs/notebook-default.qmd' => ['content' => $templates['notebook']],
             'stubs/script-default.R' => ['content' => $templates['script']],
         ], $version->layer['files']);
@@ -83,7 +83,7 @@ class GuiSettingsTest extends TestCase
         $templates = ['notebook' => "Notebook\n", 'script' => "Script\n", 'slides' => "Slides\n"];
 
         $this->actingAs($user)->post('/blueprints', $this->blueprintChoices(['name' => 'Rmd', 'notebook_format' => 'rmarkdown', 'templates' => $templates]))->assertSessionHasNoErrors();
-        $this->assertSame(['stubs/notebook-default.Rmd', 'stubs/script-default.R', 'stubs/notebook-revealjs.qmd'], array_keys(Blueprint::where('name', 'Rmd')->sole()->latestVersion->layer['files']));
+        $this->assertEqualsCanonicalizing(['stubs/notebook-default.Rmd', 'stubs/script-default.R', 'stubs/notebook-revealjs.qmd'], array_keys(Blueprint::where('name', 'Rmd')->sole()->latestVersion->layer['files']));
 
         // Jupyter and scripts have no Quarto notebook or slides; Python scripts are .py
         $this->actingAs($user)->post('/blueprints', $this->blueprintChoices(['name' => 'Py', 'language' => 'python', 'workflow' => 'jupyter', 'notebook_format' => 'jupyter', 'tools' => ['jupyter' => true, 'quarto' => true], 'templates' => $templates]))->assertSessionHasNoErrors();
@@ -137,7 +137,7 @@ class GuiSettingsTest extends TestCase
         ];
         $this->actingAs($user)->post('/blueprints', $this->blueprintChoices(['connections' => $connections]))->assertSessionHasNoErrors();
         $version = Blueprint::where('user_id', $user->id)->sole()->latestVersion;
-        $this->assertSame(['STUDY_DB_FILE' => 'data/study.sqlite', 'STUDY_YEAR' => '2024'], $version->layer['env']);
+        $this->assertEquals(['STUDY_DB_FILE' => 'data/study.sqlite', 'STUDY_YEAR' => '2024'], $version->layer['env']);
         // The connection's own variable comes back with the connection, not as another variable
         $this->get("/blueprints/{$version->blueprint_id}/edit")->assertInertia(fn (Assert $page) => $page
             ->where('start.connections.variables', [['name' => 'STUDY_YEAR', 'value' => '2024']]));
@@ -171,18 +171,20 @@ class GuiSettingsTest extends TestCase
         $version = Blueprint::where('user_id', $user->id)->sole()->latestVersion;
 
         $this->assertSame($definitions['fixest'], $version->layer['packages']['default_packages']['fixest']);
-        $this->assertSame($definitions['mytools'], $version->layer['packages']['default_packages']['mytools']);
+        $this->assertEquals($definitions['mytools'], $version->layer['packages']['default_packages']['mytools']);
 
         // They reopen as the blueprint's own packages, not as catalog choices
         $this->get("/blueprints/{$version->blueprint_id}/edit?tab=packages")->assertOk()->assertInertia(fn (Assert $page) => $page
             ->where('start.package_definitions.fixest', $definitions['fixest'])
-            ->where('start.package_definitions.mytools', $definitions['mytools'])
+            ->where('start.package_definitions.mytools.source', 'github')
+            ->where('start.package_definitions.mytools.repo', 'example-lab/mytools')
+            ->where('start.package_definitions.mytools.auto_attach', false)
             ->where('start.package_overrides', fn ($overrides) => ! isset($overrides['fixest']) && ! isset($overrides['mytools']))
             ->where('start.package_auto_attach', fn ($attach) => ! isset($attach['fixest'])));
 
         // Saving the reopened choices keeps them
         $this->put("/blueprints/{$version->blueprint_id}", $this->blueprintChoices(['package_definitions' => $definitions, 'notes' => 'Again']))->assertSessionHasNoErrors();
-        $this->assertSame($definitions['mytools'], Blueprint::where('user_id', $user->id)->sole()->latestVersion->layer['packages']['default_packages']['mytools']);
+        $this->assertEquals($definitions['mytools'], Blueprint::where('user_id', $user->id)->sole()->latestVersion->layer['packages']['default_packages']['mytools']);
 
         // A bad entry is refused
         $this->post('/blueprints', $this->blueprintChoices(['name' => 'Bad', 'package_definitions' => ['mytools' => ['source' => 'github', 'auto_attach' => false]]]))

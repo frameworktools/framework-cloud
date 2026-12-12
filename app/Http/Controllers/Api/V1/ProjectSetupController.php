@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Support\ProjectSetup;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 /**
  * pull_all() and push_all(): a project's packages and skills. A project
@@ -45,24 +46,27 @@ class ProjectSetupController extends Controller
             'dry_run' => ['boolean'],
         ]);
 
-        if (($project->language ?? 'r') === 'stata') {
-            return response()->json(['message' => 'Stata projects have no package list.'], 422);
-        }
+        return DB::transaction(function () use ($project, $validated) {
+            $project = Project::whereKey($project->id)->lockForUpdate()->firstOrFail();
+            if (($project->language ?? 'r') === 'stata') {
+                return response()->json(['message' => 'Stata projects have no package list.'], 422);
+            }
 
-        $revision = ProjectSetup::for($project)['revision'];
-        if (($validated['base_revision'] ?? null) !== $revision && ! ($validated['force'] ?? false)) {
-            return response()->json([
-                'message' => 'The project\'s packages changed on Framework Cloud since you last pulled. Pull first with pull_all() or fw pull, or push with force.',
-                'revision' => $revision,
-            ], 409);
-        }
+            $revision = ProjectSetup::for($project)['revision'];
+            if (($validated['base_revision'] ?? null) !== $revision && ! ($validated['force'] ?? false)) {
+                return response()->json([
+                    'message' => 'The project\'s packages changed on Framework Cloud since you last pulled. Pull first with pull_all() or fw pull, or push with force.',
+                    'revision' => $revision,
+                ], 409);
+            }
 
-        return response()->json(ProjectSetup::pushPackages(
-            $project,
-            $validated['packages'],
-            (bool) ($validated['remove'] ?? false),
-            (bool) ($validated['dry_run'] ?? false),
-        ));
+            return response()->json(ProjectSetup::pushPackages(
+                $project,
+                $validated['packages'],
+                (bool) ($validated['remove'] ?? false),
+                (bool) ($validated['dry_run'] ?? false),
+            ));
+        });
     }
 
     /** The project a project token reaches, or the user's project named by ?project=<slug>. */

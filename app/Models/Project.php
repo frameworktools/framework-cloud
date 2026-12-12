@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -186,6 +187,7 @@ class Project extends Model
     /** Remove the zips kept for a public download link. */
     public static function deletePublicDownloads(string $key): void
     {
+        File::delete(storage_path("app/public-downloads/{$key}.zip"));
         if (ContentWorker::on()) {
             Storage::disk(ContentWorker::disk())->deleteDirectory(self::publicDownloadFolder($key));
         }
@@ -235,7 +237,7 @@ class Project extends Model
     /** Whether a project may take this slug: not empty, not all digits (those are project ids), and not a route word. */
     public static function slugAllowed(string $slug): bool
     {
-        return $slug !== '' && ! ctype_digit($slug) && ! in_array($slug, self::RESERVED_SLUGS, true);
+        return $slug !== '' && strlen($slug) <= 255 && ! ctype_digit($slug) && ! in_array($slug, self::RESERVED_SLUGS, true);
     }
 
     public function user(): BelongsTo

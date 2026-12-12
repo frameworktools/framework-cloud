@@ -83,7 +83,7 @@ const button = 'inline-flex h-8 min-w-8 items-center justify-center rounded-md p
 
 <template>
     <div>
-        <div role="toolbar" aria-label="Text formatting" class="flex flex-wrap items-center gap-0.5 sm:flex-nowrap">
+        <div role="toolbar" aria-label="Text formatting" class="flex flex-wrap items-center gap-0.5">
             <template v-for="(group, index) in main" :key="index">
                 <span v-if="index" aria-hidden="true" class="mx-1 h-5 w-px shrink-0 bg-slate-200 dark:bg-slate-700" />
                 <button v-for="item in group" :key="item.name" type="button" :class="button" :disabled="!ready" :aria-label="item.label" :title="tip(item)" :aria-pressed="pressed(item)"

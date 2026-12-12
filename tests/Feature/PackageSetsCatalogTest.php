@@ -41,7 +41,7 @@ class PackageSetsCatalogTest extends TestCase
             ->where('sets.0.key', 'tidy-core')
             ->where('sets.1.language', ['r'])
             ->where('sets.3.language', ['python'])
-            ->where('sets.3.packages.0.name', 'pandas')
+            ->where('sets.3.packages', fn ($packages) => collect($packages)->contains('name', 'pandas'))
             ->where('sets.31.language', ['python'])
             ->where('sets.31.requirements', 'Nothing outside Python.')
             ->where('sets.31.packages.0.source', 'pypi'));

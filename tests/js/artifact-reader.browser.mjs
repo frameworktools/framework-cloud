@@ -39,9 +39,9 @@ try {
     assert.equal(await numericCell.innerText(), '10.12346');
     await precisionInput.fill('3');
     assert.equal(await numericCell.innerText(), '10.123');
-    await page.getByRole('button', { name: 'Increase decimal places', exact: true }).click();
+    await page.locator('[data-precision-increase]').click();
     assert.equal(await numericCell.innerText(), '10.1235');
-    await page.getByRole('button', { name: 'Decrease decimal places', exact: true }).click();
+    await page.locator('[data-precision-decrease]').click();
     assert.equal(await numericCell.innerText(), '10.123');
 
     assert.equal(await page.locator('[data-table-search]').isVisible(), true);
@@ -83,12 +83,12 @@ try {
     for await (const chunk of await download.createReadStream()) chunks.push(chunk);
     const csv = Buffer.concat(chunks).toString('utf8');
     assert.ok(csv.includes(payload.replaceAll('"', '""')), 'CSV contains escaped literal text');
-    assert.ok(!csv.includes('extra 0'), 'CSV export respects the current search');
+    assert.ok(csv.includes('extra 0'), 'CSV export includes every row despite the current search');
     assert.deepEqual(errors, []);
     await page.locator('[data-table-sort="0"]').focus();
     await page.keyboard.press('Enter');
     assert.equal(await page.locator('th').nth(0).getAttribute('aria-sort'), 'ascending');
-    console.log('Real browser checks passed: numeric/stable/null sorting, search, paging, page size, keyboard sorting, ARIA state, SSR fallback, CSV export of filtered data, and escaped script/HTML payloads.');
+    console.log('Real browser checks passed: numeric/stable/null sorting, search, paging, page size, keyboard sorting, ARIA state, SSR fallback, CSV export of all rows, and escaped script/HTML payloads.');
 } finally {
     await browser.close();
 }

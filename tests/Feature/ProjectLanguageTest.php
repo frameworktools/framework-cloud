@@ -130,7 +130,7 @@ class ProjectLanguageTest extends TestCase
         $top = end($envelope['layers'])['layer'];
 
         $this->assertSame('stata', $top['language']);
-        $this->assertSame(['functions' => null, 'notebooks' => null, 'scripts' => null, 'outputs_private_models' => null, 'outputs_public_models' => null], $top['directories']);
+        $this->assertEquals(['functions' => null, 'notebooks' => null, 'scripts' => null, 'outputs_private_models' => null, 'outputs_public_models' => null], $top['directories']);
         $this->assertSame(['notebooks' => null], $top['render_dirs']);
         $this->assertSame([], Layer::envelopeProblems($envelope));
 

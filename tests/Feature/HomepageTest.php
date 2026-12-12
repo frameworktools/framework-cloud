@@ -47,7 +47,7 @@ class HomepageTest extends TestCase
         $this->artisan('fw:homepage-example')->assertSuccessful();
         $this->artisan('fw:homepage-example')->assertSuccessful();
 
-        $document = Document::where('slug', 'penguin-body-mass')->firstOrFail();
+        $document = Document::where('slug', 'penguin-body-mass')->whereHas('project', fn ($q) => $q->where('slug', 'penguin-study'))->sole();
         $this->assertSame(2, $document->versions()->count());
         $this->assertSame('public', $document->visibility);
 

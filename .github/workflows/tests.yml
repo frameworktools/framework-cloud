@@ -16,14 +16,25 @@ jobs:
   tests:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: framework_test
+          POSTGRES_PASSWORD: testing
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d framework_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v4
 
-      # The self-hosting image runs PHP 8.4. Tests use SQLite in memory.
+      # The self-hosting image runs PHP 8.4. Tests cover SQLite and PostgreSQL.
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
-          extensions: pdo_sqlite, intl, zip, bcmath, exif
+          extensions: pdo_sqlite, pdo_pgsql, intl, zip, bcmath, exif
           coverage: none
 
       - uses: actions/setup-node@v4
@@ -47,6 +58,16 @@ jobs:
 
       - name: PHP tests
         run: php artisan test --parallel
+
+      - name: PHP tests on PostgreSQL
+        env:
+          DB_CONNECTION: pgsql
+          DB_HOST: 127.0.0.1
+          DB_PORT: 5432
+          DB_DATABASE: framework_test
+          DB_USERNAME: postgres
+          DB_PASSWORD: testing
+        run: vendor/bin/pest --parallel
 
       - name: JavaScript tests
         run: node --test tests/js/*.test.mjs

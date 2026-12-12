@@ -84,10 +84,10 @@ class ProjectGitHubUpdateTest extends TestCase
      * @param  array<string, string>  $lastCommits  path => message of the last commit that touched it
      * @param  list<array<string, mixed>>  $pulls  open pull requests
      */
-    private function fake(array $repo, array $lastCommits = [], array $pulls = [], int $pullsStatus = 200): void
+    private function fake(array $repo, array $lastCommits = [], array $pulls = [], int $pullsStatus = 200, ?array $pending = null): void
     {
         $zip = self::zip(self::BUILT);
-        Http::fake(function (HttpRequest $r) use ($repo, $lastCommits, $pulls, $pullsStatus, $zip) {
+        Http::fake(function (HttpRequest $r) use ($repo, $lastCommits, $pulls, $pullsStatus, $zip, $pending) {
             $url = $r->url();
             $path = parse_url($url, PHP_URL_PATH);
             parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
@@ -95,7 +95,7 @@ class ProjectGitHubUpdateTest extends TestCase
             return match (true) {
                 str_contains($url, 'scaffolder:8000/build') => Http::response($zip, 200, ['Content-Type' => 'application/zip']),
                 $path === '/repos/lab/course' => Http::response(['default_branch' => 'main', 'full_name' => 'lab/course']),
-                $path === '/repos/lab/course/git/trees/main' && $r->method() === 'GET' => Http::response(['tree' => collect($repo)
+                str_starts_with($path, '/repos/lab/course/git/trees/') && $r->method() === 'GET' => Http::response(['tree' => collect(str_ends_with($path, '/main') ? $repo : ($pending ?? $repo))
                     ->map(fn ($content, $p) => ['path' => $p, 'type' => 'blob', 'sha' => SetupUpdate::blobSha($content)])->values()->all()]),
                 str_starts_with($path, '/repos/lab/course/contents/') => isset($repo[substr($path, strlen('/repos/lab/course/contents/'))])
                     ? Http::response(['type' => 'file', 'content' => base64_encode($repo[substr($path, strlen('/repos/lab/course/contents/'))]), 'sha' => 'x', 'size' => 1])
@@ -184,6 +184,17 @@ class ProjectGitHubUpdateTest extends TestCase
 
         $this->assertSame('failed', $project->github_update['status']);
         $this->assertStringContainsString('lacks the Pull requests permission', $project->github_update['error']);
+    }
+
+    public function test_reverting_a_setting_updates_an_open_branch_even_when_main_is_current(): void
+    {
+        $project = $this->project();
+        $this->fake($this->scaffolded(), [], [
+            ['number' => 4, 'head' => ['ref' => 'framework/update-abc1234', 'repo' => ['full_name' => 'lab/course']]],
+        ], pending: ['settings.yml' => 'superseded'] + $this->scaffolded());
+
+        $this->assertSame(4, $this->runUpdate($project)->github_update['pr_number']);
+        $this->assertSame(['settings.yml'], $this->committedPaths());
     }
 
     public function test_an_open_update_pull_request_is_updated(): void

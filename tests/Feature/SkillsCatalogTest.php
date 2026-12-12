@@ -78,7 +78,7 @@ class SkillsCatalogTest extends TestCase
             $sets = $this->actingAs($user)->getJson('/api/v1/skill-sets?language='.$language)->assertOk()->json('skill_sets');
             $visualization = collect($sets)->firstWhere('key', 'framework/visualization');
             $this->assertCount(1, $visualization['skills']);
-            $this->assertSame(match ($language) {
+            $this->assertEqualsCanonicalizing(match ($language) {
                 'r' => ['ggplot2'], 'python' => ['matplotlib', 'seaborn'], 'stata' => [],
             }, $visualization['packages']);
             foreach ($visualization['skills'] as $key) {

@@ -140,37 +140,59 @@ function payload(data) {
 const lastSaved = ref(null);
 const failed = ref(false);
 let timer = null;
-// Resolves true once saved. A save waits for a publish in flight, which it would otherwise cancel.
-function save() {
+// Only an explicit save or publish can change the password.
+const passwordPending = computed(() => form.password.trim() !== '' || form.remove_password);
+const draft = computed(() => JSON.stringify(payload({ ...form.data(), password: '', remove_password: false })));
+const savedDraft = ref(draft.value);
+const unsaved = () => draft.value !== savedDraft.value;
+function submitted(explicit) {
+    const snapshot = JSON.parse(draft.value);
+    const password = explicit ? form.password : '';
+    const remove_password = explicit && form.remove_password;
+    return {
+        data: payload({ ...snapshot, password, remove_password }),
+        success() {
+            if (explicit && form.password === password && form.remove_password === remove_password) {
+                form.password = '';
+                form.remove_password = false;
+            }
+            form.defaults({ ...snapshot, password: '', remove_password: false });
+            savedDraft.value = JSON.stringify(snapshot);
+            lastSaved.value = new Date();
+            failed.value = false;
+            if (unsaved()) schedule();
+        },
+    };
+}
+function schedule() {
     clearTimeout(timer);
-    if (form.processing || publication.processing) { timer = setTimeout(save, 800); return Promise.resolve(false); }
-    const snapshot = { ...JSON.parse(JSON.stringify(form.data())), password: '', remove_password: false };
-    return new Promise(resolve => form.transform(payload).patch(base, {
+    if (unsaved()) timer = setTimeout(() => save(), 1500);
+}
+watch(draft, schedule);
+function save(explicit = false) {
+    clearTimeout(timer);
+    if (busy.value) { schedule(); return Promise.resolve(false); }
+    const request = submitted(explicit);
+    return new Promise(resolve => form.transform(() => request.data).patch(base, {
         preserveScroll: true, preserveState: true,
-        onSuccess: () => { form.password = ''; form.remove_password = false; form.defaults(snapshot); lastSaved.value = new Date(); failed.value = false; resolve(true); },
+        onSuccess: () => { request.success(); resolve(true); },
         onError: () => { failed.value = true; resolve(false); },
         onFinish: () => resolve(false),
     }));
 }
-const passwordPending = computed(() => form.password.trim() !== '' || form.remove_password);
-watch(() => JSON.stringify(payload({ ...form.data(), password: '', remove_password: false })), () => {
-    if (!form.isDirty || passwordPending.value) return;
-    clearTimeout(timer);
-    timer = setTimeout(save, 1500);
-});
 function publish() {
     clearTimeout(timer);
-    const snapshot = { ...JSON.parse(JSON.stringify(form.data())), password: '', remove_password: false };
-    publication.transform(() => payload(form.data())).post(`${base}/publish`, {
+    const request = submitted(true);
+    publication.transform(() => request.data).post(`${base}/publish`, {
         preserveScroll: true,
-        onSuccess: () => { form.password = ''; form.remove_password = false; form.defaults(snapshot); lastSaved.value = new Date(); },
+        onSuccess: request.success,
     });
 }
 const now = ref(Date.now());
 let clock;
 const warnBeforeLeaving = event => { if (form.isDirty) event.preventDefault(); };
 // A link away waits for the pending autosave. A new password still waits for Save draft.
-const stopSaving = saveBeforeLeaving(router, { busy: () => busy.value, unsaved: () => form.isDirty && !passwordPending.value, save });
+const stopSaving = saveBeforeLeaving(router, { busy: () => busy.value, unsaved, save });
 onMounted(() => { clock = setInterval(() => { now.value = Date.now(); }, 15000); window.addEventListener('beforeunload', warnBeforeLeaving); });
 onBeforeUnmount(() => { clearInterval(clock); clearTimeout(timer); stopSaving(); frameObservers.forEach(observer => observer.disconnect()); window.removeEventListener('beforeunload', warnBeforeLeaving); });
 const status = computed(() => {
@@ -203,7 +225,7 @@ const controlClass = 'inline-flex size-7 items-center justify-center rounded-md 
                             <component :is="status.icon" v-if="status.icon" class="size-4" :class="{ 'animate-spin': status.spin }" aria-hidden="true" /><span class="max-sm:sr-only">{{ status.text }}</span>
                         </p>
                         <UiButton :href="`${base}/preview`" external variant="ghost" size="sm"><EyeIcon aria-hidden="true" />Preview</UiButton>
-                        <UiButton variant="ghost" size="sm" :disabled="busy" :save-shortcut="true" @click="save">Save draft</UiButton>
+                        <UiButton variant="ghost" size="sm" :disabled="busy" :save-shortcut="true" @click="save(true)">Save draft</UiButton>
                         <UiButton size="sm" :disabled="busy || !canPublish" :title="canPublish ? 'Publish a new version readers can open' : 'Publishing reports is part of a paid plan'" @click="publish">{{ publication.processing ? 'Publishing…' : 'Publish' }}</UiButton>
                 </template>
             </UiBreadcrumbs>

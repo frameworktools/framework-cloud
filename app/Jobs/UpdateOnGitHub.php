@@ -11,6 +11,7 @@ use App\Services\Scaffolder\ProjectZipFailed;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Http\Client\RequestException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Throwable;
@@ -55,7 +56,8 @@ class UpdateOnGitHub implements ShouldQueue
         $this->project->update(['github_update' => ['status' => 'running']]);
 
         try {
-            $result = $update->run($this->project->fresh());
+            $snapshot = $this->project->fresh();
+            $result = $update->run($snapshot);
         } catch (GitHubNotConnected|ProjectZipFailed $e) {
             $this->fail($e->getMessage());
 
@@ -73,10 +75,17 @@ class UpdateOnGitHub implements ShouldQueue
             return;
         }
 
-        $this->project->update([
-            'github_update' => $result + ['finished_at' => now()->toIso8601String()],
-            'github_setup_applied_at' => now(),
-        ]);
+        DB::transaction(function () use ($snapshot, $result) {
+            $current = Project::whereKey($snapshot->id)->lockForUpdate()->firstOrFail();
+            // Timestamps have second precision. Compare the setup itself too.
+            $fields = ['resolved', 'choices', 'composition', 'blueprint_version_id', 'language'];
+            $same = $current->getRawOriginal('setup_updated_at') === $snapshot->getRawOriginal('setup_updated_at')
+                && $current->only($fields) === $snapshot->only($fields);
+            $current->update([
+                'github_update' => $result + ['finished_at' => now()->toIso8601String()],
+                'github_setup_applied_at' => $same ? now() : null,
+            ]);
+        });
     }
 
     public function failed(?Throwable $e): void

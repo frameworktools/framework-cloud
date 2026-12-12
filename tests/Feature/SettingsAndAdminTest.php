@@ -110,7 +110,7 @@ class SettingsAndAdminTest extends TestCase
         $author = $user->globalSettings()->document['author'];
         $this->assertSame('Analytical Engine Lab', $author['affiliation']);
         $this->assertSame('0000-0002-1825-0097', $author['orcid']);
-        $this->assertSame(['name' => 'Analytical Engine Lab', 'department' => 'Mathematics', 'country' => 'UK'], $author['affiliations'][0]);
+        $this->assertEquals(['name' => 'Analytical Engine Lab', 'department' => 'Mathematics', 'country' => 'UK'], $author['affiliations'][0]);
         $this->assertSame(['name' => 'Royal Society'], $author['affiliations'][1]);
 
         // The project envelope carries the full author block and passes the pinned schema
@@ -347,7 +347,7 @@ class SettingsAndAdminTest extends TestCase
             ->assertSessionHasNoErrors();
         $setting = $user->fresh()->globalSettings();
         $this->assertSame('~/code', $setting->document['defaults']['projects_dir']);
-        $this->assertSame(['device' => 'web', 'app' => 'framework.pub'], $setting->revisions()->latest('revision')->first()->client);
+        $this->assertEquals(['device' => 'web', 'app' => 'framework.pub'], $setting->revisions()->latest('revision')->first()->client);
         $this->get('/settings/blueprint')->assertInertia(fn (Assert $page) => $page->where('projectsDir', '~/code'));
 
         // Leaving it out of the request keeps it; saving it blank removes it

@@ -12,6 +12,7 @@ use App\Support\Share;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -66,11 +67,18 @@ class ReportsController extends Controller
     {
         $data = $this->input($request, $project, creating: true);
         $publisher = app(ReportPublisher::class);
-        $report = $publisher->create($project, Arr::except($data, ['publish']));
-        if ($request->boolean('publish')) {
+        $publish = $request->boolean('publish');
+        if ($publish) {
             $this->mayPublish($project);
-            $publisher->publish($report);
         }
+        $report = DB::transaction(function () use ($project, $publisher, $data, $publish) {
+            $report = $publisher->create($project, Arr::except($data, ['publish']));
+            if ($publish) {
+                $publisher->publish($report);
+            }
+
+            return $report;
+        });
 
         return response()->json($this->detail($report->refresh()), 201);
     }
@@ -84,8 +92,7 @@ class ReportsController extends Controller
         if ($request->boolean('publish')) {
             $this->mayPublish($project);
             // A new visibility is checked against the version being published, not the last one
-            $publisher->saveDraft($report, Arr::except($input, ['visibility']));
-            $publisher->publish($report, Arr::only($input, ['visibility']));
+            $publisher->publish($report, $input);
         } else {
             $publisher->saveDraft($report, $input);
         }
@@ -182,8 +189,11 @@ class ReportsController extends Controller
             }
             if (($block['type'] ?? null) === 'artifact' && ! isset($block['document_id']) && is_string($block['artifact'] ?? null)) {
                 // The project's own artifact first, then one linked to it
-                $document = Document::usableIn($project->id)->where('slug', $block['artifact'])
-                    ->orderByRaw('case when project_id = ? then 0 else 1 end', [$project->id])->first();
+                $matches = Document::usableIn($project->id)->where('slug', $block['artifact'])
+                    ->orderByRaw('case when project_id = ? then 0 else 1 end', [$project->id])->limit(2)->get();
+                $document = $matches->first();
+                abort_if($matches->count() > 1 && $document->project_id !== $project->id, 409,
+                    'Several artifacts have this slug. Specify document_id.');
                 if (! $document) {
                     throw ValidationException::withMessages(["blocks.$index.artifact" => 'No published artifact in this project has the slug “'.$block['artifact'].'”.']);
                 }

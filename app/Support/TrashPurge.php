@@ -47,15 +47,21 @@ class TrashPurge
     private static function each($query, bool $ledger = false): int
     {
         $count = 0;
-        foreach ($query->get() as $model) {
-            DB::transaction(function () use ($model, $ledger) {
+        foreach ($query->lazyById() as $candidate) {
+            $count += DB::transaction(function () use ($query, $candidate, $ledger) {
+                // Restoration or a second deletion can change eligibility while we wait.
+                $model = (clone $query)->lockForUpdate()->find($candidate->id);
+                if (! $model) {
+                    return 0;
+                }
+
                 // A project's ledger is append-only except when the project itself is removed for good
                 if ($ledger && DB::getDriverName() === 'pgsql') {
                     DB::select('select set_config(?, ?, true)', [AccountDeletion::LEDGER_FLAG, 'on']);
                 }
-                $model->forceDelete();
+
+                return (int) $model->forceDelete();
             });
-            $count++;
         }
 
         return $count;

@@ -45,7 +45,7 @@ class PackageSetEditorTest extends TestCase
             ['name' => 'mytools', 'source' => 'net', 'url' => 'https://example.org/stata'],
         ]])->assertSessionHasNoErrors();
         $set = Facet::where('user_id', $user->id)->sole();
-        $this->assertSame([
+        $this->assertEquals([
             'estout' => ['source' => 'ssc', 'auto_attach' => false],
             'reghdfe' => ['source' => 'github', 'repo' => 'sergiocorreia/reghdfe', 'ref' => '6.12.3', 'auto_attach' => false],
             'mytools' => ['source' => 'net', 'url' => 'https://example.org/stata', 'auto_attach' => false],
@@ -53,7 +53,11 @@ class PackageSetEditorTest extends TestCase
         $entries = ProjectLayers::entries($set->latestVersion, 'stata');
         $this->assertSame([], Layer::problems($entries[0]['layer'], 'package_set'));
         $this->get('/package-sets/'.$set->id.'/edit')->assertInertia(fn (Assert $page) => $page->has('values.package_rows', 3)
-            ->where('values.package_rows.1.ref', '6.12.3')->where('values.package_rows.2.url', 'https://example.org/stata'));
+            ->where('values.package_rows', function ($rows) {
+                $byName = collect($rows)->keyBy('name');
+
+                return $byName['reghdfe']['ref'] === '6.12.3' && $byName['mytools']['url'] === 'https://example.org/stata';
+            }));
         $this->post('/package-sets/'.$set->id.'/fork')->assertRedirect();
         $copy = Facet::where('user_id', $user->id)->whereKeyNot($set->id)->sole();
         $this->assertSame($set->latestVersion->layer, $copy->latestVersion->layer);

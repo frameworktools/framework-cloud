@@ -340,6 +340,7 @@ class ArtifactsController extends Controller
     private function summary(Document $document): array
     {
         return [
+            'id' => $document->id,
             'slug' => $document->slug,
             'title' => $document->title,
             'description' => $document->description,

@@ -14,10 +14,16 @@ export function saveBeforeLeaving(router, { busy, unsaved, save, wait = 100 }) {
     });
     const resume = async () => {
         await settled();
-        const saved = unsaved() ? await save() : true;
+        // The user can keep typing while the request is in flight.
+        while (unsaved()) {
+            if (!await save()) {
+                target = null;
+                return;
+            }
+            await settled();
+        }
         const visit = target;
         target = null;
-        if (!saved) return;
         resuming = true;
         try {
             router.visit(visit.url.href ?? visit.url, {

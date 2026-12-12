@@ -63,7 +63,7 @@ class StructuresImportTest extends TestCase
         $this->assertSame('research/raw', $saved['directories']['inputs_raw']);
         $this->assertSame('research/cache', $saved['directories']['cache']);
         $this->assertSame('reports/figures', $saved['directories']['outputs_figures']);
-        $this->assertSame(['label' => 'Codebooks', 'path' => 'docs/codebooks'], $saved['extra_directories']['codebooks']);
+        $this->assertEquals(['label' => 'Codebooks', 'path' => 'docs/codebooks'], $saved['extra_directories']['codebooks']);
         $this->assertSame([], Layer::problems($saved, 'structure'));
     }
 

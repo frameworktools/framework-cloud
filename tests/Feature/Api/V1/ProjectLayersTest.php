@@ -241,7 +241,7 @@ class ProjectLayersTest extends TestCase
         $project->refresh();
         $this->assertNotNull($project->spec_received_at);
         // Empty maps stay maps
-        $this->assertStringContainsString('"storage_buckets":{}', $project->spec);
+        $this->assertSame('{}', json_encode(json_decode($project->spec)->connections->storage_buckets));
     }
 
     public function test_a_spec_with_secrets_or_the_wrong_shape_is_refused(): void

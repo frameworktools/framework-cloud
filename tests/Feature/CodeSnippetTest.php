@@ -7,6 +7,7 @@ use App\Models\DocumentVersion;
 use App\Models\Project;
 use App\Models\User;
 use App\Support\ArtifactPublisher;
+use App\Support\PublishingQuota;
 use App\Support\Snippets\AnsiText;
 use App\Support\Snippets\ArtifactSnippet;
 use App\Support\Snippets\CodeHighlighter;
@@ -79,6 +80,13 @@ class CodeSnippetTest extends TestCase
         $blocks = ArtifactSnippet::fromJson(json_encode($this->snippet()))['snippet']['blocks'];
         $this->assertSame([false, true, false], array_column(array_values(array_filter($blocks, fn ($b) => $b['type'] !== 'code')), 'folded'));
         $this->assertSame('Warning: There were 3 divergent transitions after warmup.', $blocks[4]['text']);
+    }
+
+    public function test_an_unchanged_snippet_needs_no_extra_quota(): void
+    {
+        $this->publish($this->snippet());
+        config(['framework.publish_storage_limit_bytes' => PublishingQuota::used($this->project->user)]);
+        $this->assertTrue($this->publish($this->snippet())->unchanged);
     }
 
     public function test_the_api_publishes_and_reports_an_unchanged_snippet_without_a_new_version(): void

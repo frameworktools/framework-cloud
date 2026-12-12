@@ -50,6 +50,13 @@ class SetupUpdate
         }
 
         $ignore = self::ignoreRules($github, $repo, $base, $current);
+        $open = collect($github->openPullRequests($repo))->first(fn (array $pr) => str_starts_with($pr['head']['ref'] ?? '', self::BRANCH_PREFIX)
+            && ($pr['base']['ref'] ?? $base) === $base
+            && ($pr['head']['repo']['full_name'] ?? null) === $repo);
+        // An earlier update may have proposed a value that has since
+        // reverted to the default branch's value. Reconcile the PR too.
+        $branch = $open['head']['ref'] ?? null;
+        $pending = $branch ? $github->blobShas($repo, $branch) : $current;
         $changed = [];
         $skipped = [];
 
@@ -61,12 +68,17 @@ class SetupUpdate
                     unset($files[$path]);
                 }
             }
-            $differ = array_filter($files, fn (string $bytes, string $path) => ($current[$path] ?? null) !== self::blobSha($bytes), ARRAY_FILTER_USE_BOTH);
+            $differ = array_filter($files, fn (string $bytes, string $path) => ($current[$path] ?? null) !== self::blobSha($bytes)
+                || ($pending[$path] ?? null) !== self::blobSha($bytes), ARRAY_FILTER_USE_BOTH);
             if ($differ === []) {
                 continue;
             }
 
-            if ($reason = self::editedReason($github->lastCommit($repo, $unit, $base))) {
+            $reason = self::editedReason($github->lastCommit($repo, $unit, $base));
+            if ($branch && ! $reason) {
+                $reason = self::editedReason($github->lastCommit($repo, $unit, $branch));
+            }
+            if ($reason) {
                 foreach (array_keys($differ) as $path) {
                     $skipped[] = ['path' => $path, 'reason' => $reason];
                 }
@@ -82,11 +94,12 @@ class SetupUpdate
         }
 
         $body = $this->body($github, $repo, $base, $changed, $skipped);
-        $open = collect($github->openPullRequests($repo))->first(fn (array $pr) => str_starts_with($pr['head']['ref'] ?? '', self::BRANCH_PREFIX)
-            && ($pr['head']['repo']['full_name'] ?? null) === $repo);
 
         if ($open) {
-            $github->commitFiles($repo, $changed, [], self::TITLE, $open['head']['ref']);
+            $writes = array_filter($changed, fn ($bytes, $path) => ($pending[$path] ?? null) !== self::blobSha($bytes), ARRAY_FILTER_USE_BOTH);
+            if ($writes) {
+                $github->commitFiles($repo, $writes, [], self::TITLE, $branch);
+            }
             $pr = $github->updatePullRequest($repo, $open['number'], $body);
         } else {
             $branch = self::BRANCH_PREFIX.substr(sha1($repo.json_encode(array_map(self::blobSha(...), $changed)).microtime()), 0, 7);

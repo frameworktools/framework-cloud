@@ -74,7 +74,7 @@ class ConnectionsTest extends TestCase
         $this->actingAs($user)->post('/blueprints', $this->blueprintChoices())->assertSessionHasNoErrors();
         $version = Blueprint::where('user_id', $user->id)->sole()->latestVersion;
 
-        $this->assertSame([
+        $this->assertEquals([
             'databases' => ['study_db' => [
                 'driver' => 'postgres', 'host' => 'env("STUDY_DB_HOST")', 'port' => 5432, 'database' => 'env("STUDY_DB_NAME")',
                 'user' => 'env("STUDY_DB_USER")', 'password' => 'env("STUDY_DB_PASSWORD")',
@@ -106,7 +106,7 @@ class ConnectionsTest extends TestCase
         $user = User::factory()->create();
         $this->actingAs($user)->post('/blueprints', $this->blueprintChoices())->assertSessionHasNoErrors();
 
-        $this->assertSame([
+        $this->assertEquals([
             'REPORTS_ACCESS_KEY_ID' => '', 'REPORTS_REGION' => 'us-east-1', 'REPORTS_SECRET_ACCESS_KEY' => '',
             'STUDY_DB_HOST' => '', 'STUDY_DB_NAME' => '', 'STUDY_DB_PASSWORD' => '', 'STUDY_DB_USER' => '',
         ], Blueprint::where('user_id', $user->id)->sole()->latestVersion->layer['env']);

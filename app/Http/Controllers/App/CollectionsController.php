@@ -132,6 +132,9 @@ class CollectionsController extends Controller
             'version_number' => ['nullable', 'integer', 'min:1'], 'caption' => ['nullable', 'string', 'max:2000'],
             'share_unlisted' => ['required', 'boolean'],
         ]);
+        if (! $item->document) {
+            throw ValidationException::withMessages(['caption' => 'Restore the artifact before editing this entry.']);
+        }
         if (! empty($data['version_number']) && ! $item->document->findVersion($data['version_number'])) {
             throw ValidationException::withMessages(['version_number' => 'This artifact version does not exist.']);
         }

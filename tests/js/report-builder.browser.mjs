@@ -81,9 +81,11 @@ try {
     assert.equal(Object.hasOwn(saved, 'password'), false, 'blank replacement must preserve protection');
     assert.equal(Object.hasOwn(saved, 'remove_password'), false);
 
-    // Password changes wait for an explicit save
+    // Start the timer before changing protection.
+    await page.locator('#report-title').fill('Updated findings');
     await page.getByRole('checkbox', { name: 'Remove the password' }).check();
     await page.waitForTimeout(2000);
+    assert.equal(saved.title, 'Updated findings');
     assert.equal(await status(), 'Save to apply the password');
     assert.equal(Object.hasOwn(saved, 'remove_password'), false, 'autosave never changes the password');
     await saveDraft();

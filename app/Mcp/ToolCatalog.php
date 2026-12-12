@@ -471,6 +471,7 @@ class ToolCatalog
                 'id' => ['type' => 'string', 'description' => 'A stable id for the block. Optional; give one to update the block later.'],
                 'text' => ['type' => 'string', 'description' => 'For text blocks: Markdown. Raw HTML in Markdown is removed.'],
                 'format' => ['type' => 'string', 'enum' => ['html'], 'description' => 'For text written as HTML. Only basic tags are kept.'],
+                'document_id' => ['type' => 'integer', 'description' => 'Artifact ID from artifacts_list. Use it when several artifacts have the same slug.'],
                 'artifact' => ['type' => 'string', 'description' => 'For artifact blocks: the published artifact\'s slug in the report\'s project, or anywhere in the account for a report with no project.'],
                 'version_number' => ['type' => 'integer', 'minimum' => 1, 'description' => 'Pin an artifact version. Defaults to the latest when published.'],
                 'caption' => ['type' => 'string'],

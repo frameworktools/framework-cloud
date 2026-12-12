@@ -53,6 +53,9 @@ class ArtifactPublisher
         $upload = $bundle ? $input['bundle'] : $input['file'];
         $filename = basename(str_replace('\\', '/', $upload->getClientOriginalName()));
         $slug = Str::slug($input['slug'] ?? pathinfo($bundle ? $input['entrypoint'] : $filename, PATHINFO_FILENAME)) ?: 'artifact';
+        if (strlen($slug) > 255 || mb_strlen($filename) > 255) {
+            throw ValidationException::withMessages(['file' => 'Choose a shorter filename or artifact slug.']);
+        }
         // All new content is private and served through authorization-aware routes.
         $disk = config('framework.artifacts_disk', 'local');
         $prefix = 'artifacts/'.$project->id.'/'.Str::uuid();
@@ -158,7 +161,7 @@ class ArtifactPublisher
 
             $unchanged = false;
             $version = DB::transaction(function () use ($project, $slug, $stored, $input, $snippet, $display, &$unchanged) {
-                PublishingQuota::check($project, (int) $stored['size_bytes']);
+                $account = PublishingQuota::lockAccount($project);
                 Project::whereKey($project->id)->lockForUpdate()->firstOrFail();
                 // Publishing again under a deleted artifact's name brings it back from the Trash
                 $document = Document::withTrashed()->firstOrNew(['project_id' => $project->id, 'slug' => $slug]);
@@ -175,6 +178,8 @@ class ArtifactPublisher
                 if ($snippet !== null && $document->exists && self::sameSnippet($document->latestVersion(), $snippet)) {
                     $unchanged = true;
                     $stored = [];
+                } elseif ($account) {
+                    PublishingQuota::check($account, (int) $stored['size_bytes']);
                 }
                 $number = max((int) $document->next_version_number, (int) $document->versions()->withTrashed()->max('number') + 1, 1);
                 $document->fill($stored + ['key' => $document->key ?? Document::newKey(), 'title' => $input['title'] ?? $document->title ?? self::titleFromSlug($slug)]);
@@ -243,16 +248,14 @@ class ArtifactPublisher
         try {
             return DB::transaction(function () use ($target, $source, &$copies) {
                 // The copies count against the account's storage, as a publish does
-                $bytes = $source->versions()->exists() ? (int) $source->versions()->sum('size_bytes') : (int) $source->size_bytes;
-                try {
-                    PublishingQuota::check(Project::findOrFail($target->project_id), $bytes);
-                } catch (ValidationException $e) {
-                    // Shown beside the merge form's source
-                    throw ValidationException::withMessages(['source_id' => $e->errors()['file']]);
-                }
+                $account = PublishingQuota::lockAccount(Project::findOrFail($target->project_id));
                 Project::whereKey($target->project_id)->lockForUpdate()->firstOrFail();
                 $target->refresh();
                 $source->refresh();
+                if ($account) {
+                    $bytes = $source->versions()->exists() ? (int) $source->versions()->sum('size_bytes') : (int) $source->size_bytes;
+                    PublishingQuota::check($account, $bytes, 'source_id');
+                }
                 if ($target->merged_into_id || $target->merged_at || $source->merged_into_id || $source->merged_at) {
                     throw ValidationException::withMessages(['source_id' => 'Choose artifacts that have not already been merged.']);
                 }

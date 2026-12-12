@@ -519,6 +519,7 @@ class ProjectsController extends Controller
             'description' => $validated['description'] ?? null,
             'choices' => self::storedChoices($validated),
             'setup_updated_at' => now(),
+            'github_setup_applied_at' => null,
         ]);
 
         return to_route('projects.show', $project->slug)->with('status', 'project-updated');

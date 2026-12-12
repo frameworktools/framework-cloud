@@ -144,6 +144,7 @@ class ProjectSetup
         $project->update(Resolver::setupAttributes($project->name, $resolved) + [
             'choices' => ProjectsController::storedChoices($choices),
             'setup_updated_at' => now(),
+            'github_setup_applied_at' => null,
         ]);
     }
 

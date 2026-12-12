@@ -27,15 +27,15 @@ class PublishingQuota
     }
 
     /** Call inside the publishing transaction, before the project lock. Versions share the account budget. */
-    public static function check(Project $project, int $bytes): void
+    public static function lockAccount(Project $project): ?User
     {
-        $limit = self::limit();
-        if ($limit <= 0) {
-            return;
-        }
-        $user = User::whereKey($project->user_id)->lockForUpdate()->firstOrFail();
-        if (self::used($user) + $bytes > $limit) {
-            throw ValidationException::withMessages(['file' => 'Artifact storage limit reached. Remove older versions or publish to another destination.']);
+        return self::limit() > 0 ? User::whereKey($project->user_id)->lockForUpdate()->firstOrFail() : null;
+    }
+
+    public static function check(User $user, int $bytes, string $field = 'file'): void
+    {
+        if (self::used($user) + $bytes > self::limit()) {
+            throw ValidationException::withMessages([$field => 'Artifact storage limit reached. Remove older versions or publish to another destination.']);
         }
     }
 }

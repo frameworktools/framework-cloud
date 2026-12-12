@@ -43,23 +43,23 @@ class MoveArtifactsCommand extends Command
 
         $this->info($versions->count()." version(s) to move to {$to}.");
         $moved = 0;
+        $failed = false;
 
         foreach ($versions as $version) {
             $from = $version->disk();
             $label = ($version->document?->slug ?? 'document '.$version->document_id).' v'.$version->number;
-            $files = $this->files($version);
-
-            if ($this->option('dry-run')) {
-                $this->line("  {$label}: ".count($files)." file(s) from {$from}");
-
-                continue;
-            }
-
             try {
+                $files = $this->files($version);
+                if ($this->option('dry-run')) {
+                    $this->line("  {$label}: ".count($files)." file(s) from {$from}");
+
+                    continue;
+                }
                 foreach ($files as $file) {
                     $this->copy($from, $to, $file);
                 }
             } catch (RuntimeException $e) {
+                $failed = true;
                 $this->error("  {$label}: {$e->getMessage()} Left on {$from}.");
 
                 continue;
@@ -89,7 +89,7 @@ class MoveArtifactsCommand extends Command
 
         $this->info("Moved {$moved} version(s).");
 
-        return self::SUCCESS;
+        return $failed ? self::FAILURE : self::SUCCESS;
     }
 
     /** @return array<int, string> */
@@ -97,7 +97,16 @@ class MoveArtifactsCommand extends Command
     {
         $disk = Storage::disk($version->disk());
         if ($version->isBundle()) {
-            return $disk->allFiles($version->disk_path);
+            $files = $disk->allFiles($version->disk_path);
+            $required = array_filter([$version->entryPath(), $version->source_path]);
+            foreach (array_column($version->manifest ?? [], 'path') as $path) {
+                $required[] = $version->disk_path.'/'.$path;
+            }
+            if (array_diff($required, $files)) {
+                throw new RuntimeException('One or more bundle files are missing.');
+            }
+
+            return $files;
         }
 
         $sidecars = array_filter([$version->representationPath(), PlotDescription::path($version), ChartPage::path($version), DarkFigure::path($version, 'light'), DarkFigure::path($version, 'dark')], fn (?string $path) => $path !== null && $disk->exists($path));

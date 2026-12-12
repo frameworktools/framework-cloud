@@ -168,8 +168,7 @@ class Document extends Model
     /** Whether a link to this version number goes to the latest version: the number existed before the artifact was flattened. */
     public function flattenedAway(int $number): bool
     {
-        return $this->flattened_at !== null && $number >= 1 && $number < (int) $this->next_version_number
-            && ! $this->versions()->where('number', $number)->exists();
+        return $number > 1 && $number <= (int) $this->flattened_through;
     }
 
     private function implicitVersion(): DocumentVersion
