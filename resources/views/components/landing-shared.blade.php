@@ -69,7 +69,7 @@
 <div data-share-demo class="min-w-0">
     <figure class="min-w-0 overflow-hidden rounded-xl bg-white shadow-panel-deep ring-1 ring-slate-400/20 dark:bg-slate-900 dark:shadow-panel-deep-dark">
         {{-- The header follows step 03's: tabs on a dark bar. The steps sit on a grey row under it. --}}
-        <div class="bg-[#0c1526] text-slate-100">
+        <div class="bg-terminal text-slate-100">
             <div class="flex items-center justify-between gap-3 border-b border-white/10 px-3 py-2">
                 <div role="tablist" aria-label="Host site" class="flex shrink-0 flex-wrap gap-1 max-md:min-w-0 max-md:shrink">
                     @foreach ($hosts as $key => [$label])
@@ -307,7 +307,7 @@
             <div role="tabpanel" id="share-panel-generic" aria-labelledby="share-tab-generic" data-share-panel="generic" data-share-durations="[1400,1400,3200]" inert class="{{ $panel('generic') }} grid min-w-0 [grid-area:1/1]">
                 {{-- 1. The site's header code (a theme template, or a hosted CMS's code injection) loads the stylesheet and script --}}
                 @php $load = "<link rel=\"stylesheet\"\n        href=\"{$asset}.css\">\n  <script defer\n          src=\"{$asset}.iife.js\"></script>"; @endphp
-                <div data-share-scene="0" aria-hidden="true" class="{{ $scene(0) }} bg-[#0c1526] px-5 py-4 font-mono text-[13px] leading-6 text-slate-300">
+                <div data-share-scene="0" aria-hidden="true" class="{{ $scene(0) }} bg-terminal px-5 py-4 font-mono text-[13px] leading-6 text-slate-300">
                     <pre class="whitespace-pre-wrap [overflow-wrap:anywhere]"><code><span class="text-slate-500">&lt;head&gt;</span>
   <span class="text-slate-500">…</span>
   <span class="text-sky-300" data-paste>{{ $load }}</span>{!! $caret !!}

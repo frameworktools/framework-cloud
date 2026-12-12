@@ -18,52 +18,75 @@
         'stata' => "fw_project\n\n// Read cataloged data\nfw_use inputs.raw.penguins, clear\ndestring body_mass_g flipper_length_mm, replace force\nencode species, generate(species_id)\n\n// Fit a model\nregress body_mass_g flipper_length_mm i.species_id\n\n// Publish it\nfw_publish, estimates slug(penguin-body-mass)",
         'cli' => 'fw project bootstrap',
     ];
+    $group = 'inline-flex rounded-[9px] bg-slate-100/60 p-[3px] ring-1 ring-inset ring-slate-900/5 dark:bg-white/5 dark:ring-white/5';
+    $toggle = 'cursor-pointer rounded-[7px] px-2.5 py-[5px] text-xs font-medium text-slate-500 transition-colors hover:text-slate-950 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-sky-500 aria-pressed:bg-white aria-pressed:text-slate-900 aria-pressed:shadow-[0_1px_2px_rgb(15_23_42/0.08),0_0_0_1px_rgb(15_23_42/0.04)] dark:text-slate-400 dark:hover:text-white dark:aria-pressed:bg-slate-700/60 dark:aria-pressed:text-white dark:aria-pressed:shadow-[0_1px_2px_rgb(0_0_0/0.16),inset_0_0_0_1px_rgb(255_255_255/0.05)] sm:px-3 sm:text-[13px]';
 @endphp
-<div data-landing-demo role="region" aria-roledescription="carousel" aria-label="Framework examples" class="min-w-0 overflow-hidden rounded-xl bg-[#0c1526] text-slate-100 ring-1 ring-slate-400/20">
-    <div class="border-b border-white/10 px-6 pt-5 pb-4"><strong data-demo-title class="text-sm font-semibold">Load your project and publish a model</strong></div>
-    <div class="flex items-center justify-between gap-3 border-b border-white/10 px-6 py-3">
-        <div class="flex gap-1" aria-label="Example view">
-            <button type="button" data-demo-view="code" aria-pressed="true" class="rounded-md px-2.5 py-1.5 text-xs text-slate-400 aria-pressed:bg-white/10 aria-pressed:text-white">Code</button>
-            <button type="button" data-demo-view="result" aria-pressed="false" class="rounded-md px-2.5 py-1.5 text-xs text-slate-400 aria-pressed:bg-white/10 aria-pressed:text-white">Project files</button>
+<div data-landing-demo role="region" aria-roledescription="carousel" aria-label="Framework examples" class="min-w-0 overflow-hidden rounded-xl bg-white text-slate-900 ring-1 ring-slate-900/10 dark:bg-slate-900 dark:text-white dark:ring-white/15">
+    <div class="flex items-center gap-2 border-b border-slate-900/10 px-4 py-4 sm:px-6 dark:border-white/10">
+        <x-heroicon-o-chart-bar class="size-5 shrink-0 text-sky-600 max-sm:hidden dark:text-sky-400" />
+        <strong data-demo-title class="text-sm font-semibold">{{ $examples[0]['title'] }}</strong>
+    </div>
+    <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-3 sm:px-6">
+        <div class="{{ $group }}" aria-label="Example view">
+            @foreach (['code' => 'Code', 'results' => 'Output', 'files' => 'Project files'] as $view => $label)
+                <button type="button" data-demo-view="{{ $view }}" aria-pressed="{{ $loop->first ? 'true' : 'false' }}" class="{{ $toggle }}">{{ $label }}</button>
+            @endforeach
         </div>
-        <div role="tablist" aria-label="Example language" class="flex gap-1 rounded-lg bg-white/5 p-0.5">
+        <div role="tablist" aria-label="Example language" class="{{ $group }}">
             @foreach ($languages as $language => $label)
-                <button data-demo-language="{{ $language }}" id="demo-language-{{ $language }}" role="tab" aria-controls="demo-code" aria-selected="{{ $language === 'r' ? 'true' : 'false' }}" tabindex="{{ $language === 'r' ? '0' : '-1' }}" type="button" class="rounded-md px-3 py-1 text-xs font-medium text-slate-400 hover:text-white aria-selected:bg-slate-700 aria-selected:text-white">{{ $label }}</button>
+                <button data-demo-language="{{ $language }}" id="demo-language-{{ $language }}" role="tab" aria-controls="demo-code" aria-selected="{{ $language === 'r' ? 'true' : 'false' }}" tabindex="{{ $language === 'r' ? '0' : '-1' }}" type="button" class="{{ $toggle }} aria-selected:bg-white aria-selected:text-slate-900 aria-selected:shadow-sm dark:aria-selected:bg-slate-700 dark:aria-selected:text-white">{{ $label }}</button>
             @endforeach
         </div>
     </div>
-    <div data-demo-view-panel="code" id="demo-code" role="tabpanel" aria-labelledby="demo-language-r" class="grid">
+    <div data-demo-view-panel="code" id="demo-code" role="tabpanel" aria-labelledby="demo-language-r" class="mx-3 mb-3 grid overflow-hidden rounded-lg bg-terminal text-white sm:mx-6">
         @foreach ($examples as $example)
             <section data-demo-slide="{{ $loop->index }}" aria-roledescription="slide" aria-label="{{ $example['title'] }}" @unless ($loop->first) hidden @endunless class="min-w-0 [grid-area:1/1]">
                 @foreach (array_keys($languages) as $language)
-                    <pre data-demo-code="{{ $language }}" @unless ($language === 'r') hidden @endunless tabindex="0" class="focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-sky-500 h-[320px] overflow-auto px-6 py-6 font-mono text-xs leading-[1.6] sm:text-[13px] lg:text-xs xl:text-[13px]"><code>{!! $highlight($example[$language]) !!}</code></pre>
+                    <pre data-demo-code="{{ $language }}" @unless ($language === 'r') hidden @endunless tabindex="0" class="focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-sky-500 h-77 overflow-auto p-3 font-mono text-[11px] leading-[18px] whitespace-pre-wrap sm:py-4 sm:pl-2 sm:text-xs sm:leading-5 xl:text-[13px] xl:leading-[21px]"><code>{!! $highlight($example[$language]) !!}</code></pre>
                 @endforeach
             </section>
         @endforeach
     </div>
-    <div data-demo-view-panel="result" hidden tabindex="0" class="focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-sky-500 h-[320px] overflow-y-auto">
-        @php
-            $projectKeys = ['r' => 'R', 'py' => 'Python'] + (isset($languages['stata']) ? ['stata' => 'Stata'] : []);
-            $projectFiles = [];
-            $projectPanels = [];
-            foreach ($projectKeys as $key => $label) {
-                $files = \App\Support\LandingProject::files($key);
-                $projectPanels[$key] = ['label' => $label, 'path' => 'AGENTS.md', 'code' => $files['AGENTS.md']];
-                $shown = $key === 'stata' ? ['settings.yml', 'settings/data.yml', 'settings.do', 'master.do'] : ['settings.yml', 'settings/data.yml', 'notebooks/report.qmd', 'functions/data_prep.'.($key === 'py' ? 'py' : 'R')];
-                $projectFiles[$key] = array_intersect_key($files, array_flip($shown));
+    <x-landing-results :languages="$languages" :group="$group" :toggle="$toggle" />
+    @php
+        $projectKeys = ['r' => 'R', 'py' => 'Python'] + (isset($languages['stata']) ? ['stata' => 'Stata'] : []);
+        $projectFiles = [];
+        $projectPanels = [];
+        $examplePaths = [];
+        $outputs = [
+            'outputs/tables/study-results.csv' => file_get_contents(resource_path('examples/homepage/study-results.csv')),
+            'outputs/tables/penguin-integrity.csv' => file_get_contents(resource_path('examples/homepage/penguin-integrity.csv')),
+        ];
+        foreach ($projectKeys as $key => $label) {
+            $files = \App\Support\LandingProject::files($key) + $outputs;
+            $projectPanels[$key] = ['label' => $label, 'path' => 'AGENTS.md', 'code' => $files['AGENTS.md']];
+            if ($key === 'stata') {
+                $files['do/measurements.do'] = $examples[3]['stata'];
             }
-        @endphp
-        <x-landing-editor :panels="$projectPanels" :files="$projectFiles" :embedded="true" title="Hero project" />
+            // One starting file per example. Stata reads the saved measurements.
+            $examplePaths[$key] = [
+                match ($key) { 'py' => 'pyproject.toml', 'stata' => 'master.do', default => 'settings.yml' },
+                'settings/data.yml',
+                'outputs/tables/study-results.csv',
+                $key === 'stata' ? 'do/measurements.do' : 'settings/connections.yml',
+                'outputs/tables/penguin-integrity.csv',
+            ];
+            $shown = $key === 'stata' ? ['settings.yml', 'settings.do'] : ['settings.yml', 'notebooks/report.qmd', 'functions/data_prep.'.($key === 'py' ? 'py' : 'R')];
+            $projectFiles[$key] = array_intersect_key($files, array_flip([...$examplePaths[$key], ...$shown]));
+        }
+    @endphp
+    <div data-demo-view-panel="files" data-example-paths="{{ json_encode($examplePaths) }}" hidden class="mx-3 mb-3 h-77 overflow-hidden rounded-lg bg-terminal text-slate-100 sm:mx-6">
+        <x-landing-editor :panels="$projectPanels" :files="$projectFiles" :embedded="true" :priority="['settings.yml', 'pyproject.toml', 'master.do', 'settings/', 'do/', 'outputs/']" title="Hero project" />
     </div>
-    <div class="flex items-center justify-between gap-4 border-t border-white/10 px-6 py-3.5">
-        <span class="text-xs text-slate-400">{{ isset($languages['stata']) ? 'R, Python, and Stata examples' : 'R and Python examples' }}</span>
+    <div class="flex flex-wrap items-center justify-between gap-1 border-t border-slate-900/10 px-3 py-3 sm:px-6 dark:border-white/10">
+        <span class="text-xs text-slate-500 dark:text-slate-400">{{ isset($languages['stata']) ? 'R, Python, and Stata examples' : 'R and Python examples' }}</span>
         <div class="flex shrink-0 items-center gap-0.5">
-            <button type="button" data-demo-previous aria-label="Previous example" class="rounded-md p-1 text-slate-400 hover:bg-white/10 hover:text-white"><x-heroicon-m-chevron-left class="size-4" /></button>
+            <button type="button" data-demo-previous aria-label="Previous example" class="rounded-md p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-950 dark:text-slate-400 dark:hover:bg-white/10 dark:hover:text-white"><x-heroicon-m-chevron-left class="size-4" /></button>
             @foreach ($examples as $example)
-                <button type="button" data-demo-select="{{ $loop->index }}" aria-label="{{ $example['title'] }}" aria-pressed="{{ $loop->first ? 'true' : 'false' }}" class="group flex h-6 min-w-6 items-center justify-center"><span class="h-1.5 w-1.5 rounded-full bg-slate-600 transition-all group-hover:bg-slate-400 group-aria-pressed:w-5 group-aria-pressed:bg-sky-400"></span></button>
+                <button type="button" data-demo-select="{{ $loop->index }}" aria-label="{{ $example['title'] }}" aria-pressed="{{ $loop->first ? 'true' : 'false' }}" class="group flex h-6 min-w-6 items-center justify-center"><span class="h-1.5 w-1.5 rounded-full bg-slate-300 transition-all group-hover:bg-slate-400 group-aria-pressed:w-5 group-aria-pressed:bg-sky-600 dark:bg-slate-600 dark:group-aria-pressed:bg-sky-400"></span></button>
             @endforeach
-            <button type="button" data-demo-next aria-label="Next example" class="rounded-md p-1 text-slate-400 hover:bg-white/10 hover:text-white"><x-heroicon-m-chevron-right class="size-4" /></button>
-            <button type="button" data-demo-pause aria-label="Pause examples" aria-pressed="false" class="group ml-1 rounded-md p-1 text-slate-400 hover:bg-white/10 hover:text-white"><x-heroicon-m-pause class="size-4 group-aria-pressed:hidden" /><x-heroicon-m-play class="hidden size-4 group-aria-pressed:block" /></button>
+            <button type="button" data-demo-next aria-label="Next example" class="rounded-md p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-950 dark:text-slate-400 dark:hover:bg-white/10 dark:hover:text-white"><x-heroicon-m-chevron-right class="size-4" /></button>
+            <button type="button" data-demo-pause aria-label="Pause examples" aria-pressed="false" class="group ml-1 rounded-md p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-950 dark:text-slate-400 dark:hover:bg-white/10 dark:hover:text-white"><x-heroicon-m-pause class="size-4 group-aria-pressed:hidden" /><x-heroicon-m-play class="hidden size-4 group-aria-pressed:block" /></button>
         </div>
     </div>
     <p class="sr-only" data-demo-status aria-live="off">Scaffolding and analysis example</p>

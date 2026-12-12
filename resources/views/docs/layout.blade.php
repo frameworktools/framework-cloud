@@ -29,7 +29,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>@hasSection('title')@yield('title') · {{ $siteTitle }}@else{{ $siteTitle }}@endif</title>
-    <link rel="icon" type="image/png" href="/images/favicon.png">
+    <link rel="icon" type="image/svg+xml" href="/images/brick-icon.svg">
     {{-- Search results and an unpublished site stay out of search engines --}}
     <x-share-meta :title="$pageTitle ? $pageTitle.' · '.$siteTitle : $siteTitle" :description="$pageDescription" :type="isset($guide) || isset($entry) ? 'article' : 'website'" :noindex="isset($results) || ! $site" :schema="$schema" />
     <x-theme-script />

@@ -18,7 +18,7 @@
     $typeLabel = ['gain' => 'Gain', 'impurity' => 'Mean decrease in impurity', 'weight' => 'Split count', 'split' => 'Split count', 'cover' => 'Cover'][$type] ?? ($type ? ucfirst(str_replace('_', ' ', $type)) : 'Importance');
     $plot = $rows === [] ? null : \Phiz\Plot::of($rows)
         ->aes(x: 'importance', y: \Phiz\field('feature', 'nominal', sort: array_column($rows, 'feature')))
-        ->col(fill: '#0ea5e9')
+        ->col(fill: '#ce432f')
         ->labs(x: $typeLabel, y: null)
         ->theme(font: 'Instrument Sans, ui-sans-serif, system-ui, sans-serif', baseSize: 12, panelBorder: 'none', grid: true,
             gridColor: '#e2e8f0', textColor: '#475569', ticks: false,

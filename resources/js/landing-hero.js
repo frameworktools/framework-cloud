@@ -45,60 +45,106 @@ for (const root of document.querySelectorAll('[data-hero-words]')) {
     }, 3500);
 }
 
+const background = document.querySelector('[data-bayes]');
+if (background) import('./landing-demo').then(({ initBackground }) => initBackground(background));
+
 for (const root of document.querySelectorAll('[data-landing-demo]')) {
     const slides = [...root.querySelectorAll('[data-demo-slide]')];
     const languageTabs = [...root.querySelectorAll('[data-demo-language]')];
+    const panels = [...root.querySelectorAll('[data-demo-view-panel]')];
+    const files = root.querySelector('[data-example-paths]');
+    const paths = JSON.parse(files.dataset.examplePaths);
     const pause = root.querySelector('[data-demo-pause]');
     const status = root.querySelector('[data-demo-status]');
-    let current = 0, language = 'r', stopped = reducedMotion.matches || window.innerWidth < 768;
-    const show = index => {
+    const results = import('./landing-demo').then(({ initResults }) => initResults(root, setHidden));
+    let current = 0, language = 'r', view = 'code';
+    let stopped = reducedMotion.matches, visible = false, timer;
+
+    function schedule() {
+        clearTimeout(timer);
+        if (stopped || !visible || document.hidden || root.matches(':hover') && !pause.matches(':focus')) return;
+        timer = setTimeout(() => {
+            if (view === 'code') show(current, 'results');
+            else show(current + 1, 'code');
+            if (!reducedMotion.matches) {
+                panels.find(panel => !panel.hidden).animate({ opacity: [0, 1] }, { duration: 350, easing: 'ease-out' });
+            }
+        }, view === 'code' ? 5000 : 4000);
+    }
+
+    function show(index, nextView = view) {
         current = (index + slides.length) % slides.length;
+        view = nextView;
+        root.querySelectorAll('[data-demo-view]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.demoView === view)));
+        panels.forEach(panel => setHidden(panel, panel.dataset.demoViewPanel !== view));
         slides.forEach((slide, i) => {
             setHidden(slide, i !== current);
-            slide.querySelectorAll('[data-demo-code]').forEach(code => { setHidden(code, code.dataset.demoCode !== language); });
+            slide.querySelectorAll('[data-demo-code]').forEach(code => setHidden(code, code.dataset.demoCode !== language));
         });
+        if (view === 'results') results.then(render => render(current, language));
+        if (view === 'files') {
+            const key = language === 'python' ? 'py' : language;
+            files.querySelector('[data-project-editor]').dispatchEvent(new CustomEvent('project-example', {
+                detail: { language: key, file: paths[key][current] },
+            }));
+        }
         root.querySelectorAll('[data-demo-select]').forEach(button => button.setAttribute('aria-pressed', String(Number(button.dataset.demoSelect) === current)));
-        root.querySelector('[data-demo-title]').textContent = root.querySelector('[data-demo-view="result"]').getAttribute('aria-pressed') === 'true' ? 'A consistent structure for every project' : slides[current].getAttribute('aria-label');
-        status.textContent = `${slides[current].getAttribute('aria-label')} example`;
-    };
-    onClick(root, '[data-demo-view]', button => {
-        stop();
-        if (button.dataset.demoView === 'result') root.querySelector('[data-demo-title]').textContent = 'A consistent structure for every project';
-        else root.querySelector('[data-demo-title]').textContent = slides[current].getAttribute('aria-label');
-        root.querySelectorAll('[data-demo-view]').forEach(other => other.setAttribute('aria-pressed', String(other === button)));
-        root.querySelectorAll('[data-demo-view-panel]').forEach(panel => { setHidden(panel, panel.dataset.demoViewPanel !== button.dataset.demoView); });
-        // The project files open in the language the code tabs show
-        root.querySelector(`[data-project-language="${language === 'python' ? 'py' : language}"]`)?.click();
-    });
-    const updatePause = () => { pause.setAttribute('aria-label', stopped ? 'Play examples' : 'Pause examples'); pause.setAttribute('aria-pressed', String(stopped)); };
-    const stop = () => { stopped = true; status.setAttribute('aria-live', 'polite'); updatePause(); };
-    const setLanguage = value => {
-        language = value;
-        root.querySelector(`[data-project-language="${language === 'python' ? 'py' : language}"]`)?.click();
-        root.querySelector('#demo-code').setAttribute('aria-labelledby', `demo-language-${language}`);
-        languageTabs.forEach(tab => { const active = tab.dataset.demoLanguage === language; tab.setAttribute('aria-selected', String(active)); tab.tabIndex = active ? 0 : -1; });
+        const title = slides[current].getAttribute('aria-label');
+        root.querySelector('[data-demo-title]').textContent = title;
+        status.textContent = `${title} example`;
+        schedule();
+    }
+
+    function setStopped(value) {
+        stopped = value;
+        pause.setAttribute('aria-label', stopped ? 'Play examples' : 'Pause examples');
+        pause.setAttribute('aria-pressed', String(stopped));
+        status.setAttribute('aria-live', stopped ? 'polite' : 'off');
+        schedule();
+    }
+
+    function setLanguage(tab) {
+        language = tab.dataset.demoLanguage;
+        root.querySelector('#demo-code').setAttribute('aria-labelledby', tab.id);
+        languageTabs.forEach(other => {
+            other.setAttribute('aria-selected', String(other === tab));
+            other.tabIndex = other === tab ? 0 : -1;
+        });
         show(current);
-    };
+    }
     languageTabs.forEach((tab, index) => {
-        tab.addEventListener('click', () => { stop(); setLanguage(tab.dataset.demoLanguage); });
+        tab.addEventListener('click', () => setLanguage(tab));
         tab.addEventListener('keydown', event => {
             if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
-            event.preventDefault(); stop();
+            event.preventDefault();
             const next = event.key === 'Home' ? 0 : event.key === 'End' ? languageTabs.length - 1 : (index + (event.key === 'ArrowRight' ? 1 : -1) + languageTabs.length) % languageTabs.length;
-            setLanguage(languageTabs[next].dataset.demoLanguage); languageTabs[next].focus();
+            setLanguage(languageTabs[next]);
+            languageTabs[next].focus();
         });
     });
-    onClick(root, '[data-demo-select]', button => { stop(); show(Number(button.dataset.demoSelect)); });
-    root.querySelector('[data-demo-previous]').addEventListener('click', () => { stop(); show(current - 1); });
-    root.querySelector('[data-demo-next]').addEventListener('click', () => { stop(); show(current + 1); });
+    const select = index => show(index);
+    onClick(root, '[data-demo-view]', button => show(current, button.dataset.demoView));
+    onClick(root, '[data-demo-select]', button => select(Number(button.dataset.demoSelect)));
+    root.querySelector('[data-demo-previous]').addEventListener('click', () => select(current - 1));
+    root.querySelector('[data-demo-next]').addEventListener('click', () => select(current + 1));
     pause.addEventListener('click', () => {
-        stopped = !stopped; updatePause();
-        // The headline's words pause and play with the examples
+        setStopped(!stopped);
         document.dispatchEvent(new CustomEvent('landing-motion', { detail: { paused: stopped } }));
     });
-    reducedMotion.addEventListener('change', () => { if (reducedMotion.matches) stop(); });
-    setInterval(() => { if (!stopped && !document.hidden && !root.matches(':hover') && !root.contains(document.activeElement)) show(current + 1); }, 7000);
-    show(current); updatePause();
+    for (const event of ['pointerdown', 'focusin', 'click']) {
+        root.addEventListener(event, e => {
+            if (!pause.contains(e.target)) setStopped(true);
+        });
+    }
+    root.addEventListener('pointerenter', () => clearTimeout(timer));
+    root.addEventListener('pointerleave', schedule);
+    document.addEventListener('visibilitychange', schedule);
+    reducedMotion.addEventListener('change', () => { if (reducedMotion.matches) setStopped(true); });
+    new IntersectionObserver(([entry]) => {
+        visible = entry.intersectionRatio >= 0.5;
+        schedule();
+    }, { threshold: 0.5 }).observe(root);
+    setStopped(stopped);
 }
 // Native details retain keyboard access and work without JavaScript.
 for (const root of document.querySelectorAll('[data-setup-tabs]')) {
@@ -230,11 +276,29 @@ const initEditor = root => {
         });
         root.querySelectorAll('[data-project-language]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.projectLanguage === language)));
         root.querySelectorAll('[data-project-files]').forEach(panel => { setHidden(panel, panel.dataset.projectFiles !== language || !matchesVariant(panel)); });
+        root.querySelectorAll('[data-project-picker]').forEach(picker => {
+            picker.hidden = picker.dataset.projectPicker !== language;
+            if (!picker.hidden) picker.value = file;
+        });
         root.querySelectorAll('[data-project-helper]').forEach(panel => { setHidden(panel, panel.dataset.projectHelper !== language || file !== (panel.dataset.projectHelperFor || 'main')); });
         root.querySelectorAll('[data-project-open]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.projectOpen === file)));
     };
     onClick(root, '[data-project-language]', button => { language = button.dataset.projectLanguage; render(); });
     onClick(root, '[data-project-open]', button => { file = button.dataset.projectOpen; render(); });
+    root.querySelectorAll('[data-project-picker]').forEach(picker => picker.addEventListener('change', () => {
+        file = picker.value;
+        render();
+    }));
+    root.addEventListener('project-example', event => {
+        ({ language, file } = event.detail);
+        render();
+        const tree = root.querySelector('[data-project-files]:not([hidden])');
+        tree.querySelectorAll('details').forEach(folder => {
+            folder.open = !!folder.querySelector('[data-project-open][aria-pressed="true"]');
+        });
+        tree.closest('aside').scrollTop = 0;
+        root.querySelector('[data-project-source]:not([hidden])').scrollTop = 0;
+    });
     root.addEventListener('project-variant', event => { root.dataset.projectVariant = event.detail; file = 'main'; render(); });
     render();
 };

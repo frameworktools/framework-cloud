@@ -52,7 +52,12 @@
 @endphp
 <header @class(['relative z-30 text-slate-900 dark:text-slate-50', 'bg-white dark:bg-slate-950' => ! $overlay, 'border-b border-sky-700/40 bg-white/90 dark:border-sky-400/30 dark:bg-slate-950/90' => $overlay])>
     <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-6 gap-y-3 px-6 py-4">
-        <a href="{{ route('home') }}" class="shrink-0 text-lg font-semibold tracking-tight"><span class="inline-flex items-center gap-2"><img src="/images/logo-80.webp" alt="" width="73" height="80" class="h-10 w-auto"><span>Framework</span></span></a>
+        <a href="{{ route('home') }}" class="shrink-0 text-lg font-semibold tracking-tight">
+            <span class="inline-flex items-center gap-2">
+                <img src="/images/brick.svg" alt="" width="36" height="40">
+                <span>Framework</span>
+            </span>
+        </a>
         <nav aria-label="Products and documentation" class="hidden items-center gap-1 lg:flex">
             @foreach ($menus as $label => $links)
                 <details data-site-menu class="group relative">

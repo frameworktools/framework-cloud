@@ -176,7 +176,7 @@ class ShareImage
             $out .= sprintf('<g transform="translate(%.1f %.1f) scale(%.4f)">%s</g>', $x, $top, $scale, $fragment);
         }
         $out .= sprintf('<rect x="0" y="%d" width="%d" height="1" fill="#e2e8f0"/>', self::HEIGHT - 58, self::WIDTH);
-        $out .= self::text(self::PAD, self::HEIGHT - 22, ArtifactEmbed::providerName(), 22, '#0369a1', self::SANS, '600');
+        $out .= self::text(self::PAD, self::HEIGHT - 22, ArtifactEmbed::providerName(), 22, '#b53c28', self::SANS, '600');
 
         return [sprintf('<svg xmlns="http://www.w3.org/2000/svg" width="%1$d" height="%2$d" viewBox="0 0 %1$d %2$d"><rect width="%1$d" height="%2$d" fill="#ffffff"/>%3$s</svg>', self::WIDTH, self::HEIGHT, $out), $bodyTop];
     }

@@ -1,12 +1,22 @@
 @props(['panels', 'files' => [], 'helper' => false, 'companions' => [], 'arrow' => false, 'title' => 'Example project', 'embedded' => false, 'expandAgents' => false, 'flatFiles' => false, 'compact' => false, 'maxHeight' => 'max-h-[38rem]', 'inTree' => false, 'openFolders' => null, 'priority' => ['settings.yml', 'settings/', 'inputs/', 'scripts/', 'functions/', 'notebooks/', 'outputs/', 'AGENTS.md', '.gitignore']])
-<div data-project-editor class="{{ $compact ? 'project-editor-compact' : '' }} min-w-0 overflow-hidden {{ $embedded ? '' : 'rounded-xl ring-1 ring-slate-400/20' }} bg-[#0c1526] text-slate-100">
+<div data-project-editor class="{{ $compact ? 'project-editor-compact' : '' }} min-w-0 overflow-hidden {{ $embedded ? '' : 'rounded-xl ring-1 ring-slate-400/20' }} bg-terminal text-slate-100">
     <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 px-3 py-2">
-        <div class="{{ $embedded ? 'sr-only' : 'flex gap-1' }}" aria-label="{{ $title }} language">
+        <div @if ($embedded) hidden @endif class="flex gap-1" aria-label="{{ $title }} language">
             @foreach ($panels as $language => $panel)
                 <button type="button" data-project-language="{{ $language }}" aria-pressed="{{ $loop->first ? 'true' : 'false' }}" class="rounded-md px-3 py-1.5 text-xs text-slate-400 hover:text-white aria-pressed:bg-white/10 aria-pressed:text-white">{{ $panel['label'] }}</button>
             @endforeach
         </div>
-        <span class="flex min-w-0 items-center gap-1.5 text-slate-400"><span data-project-terminal aria-hidden="true"><x-heroicon-o-command-line class="size-3.5 shrink-0" /></span><span data-project-path class="max-w-full truncate font-mono text-[11px]">{{ reset($panels)['path'] }}</span></span>
+        @if ($embedded)
+            @foreach ($panels as $language => $panel)
+                <select data-project-picker="{{ $language }}" aria-label="Project file" @unless ($loop->first) hidden @endunless class="w-full min-w-0 bg-transparent font-mono text-xs md:hidden">
+                    <option value="main">{{ $panel['path'] }}</option>
+                    @foreach ($files[$language] as $path => $source)
+                        <option value="{{ $path }}">{{ $path }}</option>
+                    @endforeach
+                </select>
+            @endforeach
+        @endif
+        <span class="flex min-w-0 items-center gap-1.5 text-slate-400 {{ $embedded ? 'max-md:hidden' : '' }}"><span data-project-terminal aria-hidden="true"><x-heroicon-o-command-line class="size-3.5 shrink-0" /></span><span data-project-path class="max-w-full truncate font-mono text-[11px]">{{ reset($panels)['path'] }}</span></span>
     </div>
     <div class="grid min-w-0 md:grid-cols-[10.5rem_minmax(0,1fr)]">
         <aside class="min-w-0 border-b border-white/10 bg-white/[0.02] md:border-r md:border-b-0" aria-label="{{ $title }}: project files">

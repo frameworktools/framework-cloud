@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Self-hosting — Framework Cloud</title>
-    <link rel="icon" type="image/png" href="/images/favicon.png">
+    <link rel="icon" type="image/svg+xml" href="/images/brick-icon.svg">
     <x-share-meta title="Self-hosting — Framework Cloud" description="Self-hosted Framework Cloud with Docker. Server features, artifact storage, installation, and administration." :schema="[
         [
             '@type' => 'SoftwareApplication',

@@ -11,6 +11,46 @@ class HomepageTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_the_hero_keeps_the_original_examples_and_opens_on_r_code(): void
+    {
+        $html = $this->get('/')->assertOk()->getContent();
+        $card = \Dom\HTMLDocument::createFromString($html, LIBXML_NOERROR)->querySelector('[data-landing-demo]');
+
+        $this->assertNotNull($card->querySelector('[data-demo-view="code"][aria-pressed="true"]'));
+        $this->assertNotNull($card->querySelector('[data-demo-view-panel="results"][hidden]'));
+        $this->assertNotNull($card->querySelector('[data-demo-view-panel="files"][hidden]'));
+        $this->assertCount(5, $card->querySelectorAll('[data-demo-slide]'));
+        $code = $card->querySelector('[data-demo-slide]:not([hidden]) [data-demo-code="r"]:not([hidden])');
+        $this->assertStringContainsString('library(framework)', $code->textContent);
+        // The results are deferred until the first tab switch.
+        $panel = $card->querySelector('[data-demo-view-panel="results"]');
+        $results = \Dom\HTMLDocument::createFromString($panel->querySelector('template')?->innerHTML ?? $panel->innerHTML, LIBXML_NOERROR);
+        $this->assertCount(3, $results->querySelectorAll('[data-table-search]'));
+        $this->assertNull($results->querySelector('[data-table-export], [data-table-precision], [data-table-size]'));
+        foreach ($results->querySelectorAll('a') as $link) {
+            $this->assertSame('View on Framework Cloud', trim($link->textContent));
+        }
+        foreach (['penguin-body-mass/versions/2', 'penguin-analysis', 'study-results', 'field-measurements', 'penguin-integrity'] as $artifact) {
+            $this->assertStringContainsString('https://framework.pub/@examples/penguin-study/'.$artifact, $html);
+        }
+    }
+
+    public function test_each_hero_example_has_a_matching_project_file(): void
+    {
+        $html = $this->get('/')->assertOk()->getContent();
+        $panel = \Dom\HTMLDocument::createFromString($html, LIBXML_NOERROR)->querySelector('[data-example-paths]');
+        $editor = \Dom\HTMLDocument::createFromString($panel->querySelector('template')?->innerHTML ?? $panel->innerHTML, LIBXML_NOERROR);
+        $paths = json_decode($panel->getAttribute('data-example-paths'), true);
+        foreach ($paths as $language => $files) {
+            $this->assertCount(5, array_unique($files));
+            $this->assertSame('settings/data.yml', $files[1]);
+            $this->assertSame($language === 'stata' ? 'do/measurements.do' : 'settings/connections.yml', $files[3]);
+            foreach ($files as $file) {
+                $this->assertNotNull($editor->querySelector("[data-project-source-language=\"$language\"][data-project-source=\"$file\"]"));
+            }
+        }
+    }
+
     public function test_the_homepage_keeps_its_workflow_and_explains_each_product(): void
     {
         $this->get('/')
@@ -22,6 +62,9 @@ class HomepageTest extends TestCase
             ->assertSee('Start a Framework project')->assertSee('Start from Framework Cloud')->assertSee('Start from your computer')->assertSee('fw new penguin-study')->assertSee('destination=download', false)
             ->assertSee('Put it on GitHub')->assertSee('Download penguin-study.zip')
             ->assertSee('data-demo-slide', false)
+            ->assertSee('data-bayes', false)
+            ->assertSee('data-observations', false)
+            ->assertSee('data-posterior', false)
             ->assertSee('Graphs in Stata');
     }
 

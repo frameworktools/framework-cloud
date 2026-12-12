@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Framework: Structured workflows for statistics and data science</title>
-    <link rel="icon" type="image/png" href="/images/favicon.png">
+    <link rel="icon" type="image/svg+xml" href="/images/brick-icon.svg">
     <x-share-meta :canonical="\App\Support\Seo::home()" :schema="[
         \App\Support\Seo::organization(),
         \App\Support\Seo::website(),
@@ -27,20 +27,23 @@
 
 
 
-    <div class="relative overflow-hidden border-b border-sky-900/10 bg-gradient-to-b from-sky-100 via-sky-50 to-white text-slate-900 dark:border-white/10 dark:from-slate-900 dark:via-slate-950 dark:to-slate-950 dark:text-slate-50">
-    <div class="pointer-events-none absolute inset-0 bg-[radial-gradient(40%_60%_at_85%_20%,rgba(255,255,255,0.9),transparent_70%),radial-gradient(30%_45%_at_65%_75%,rgba(255,255,255,0.7),transparent_70%)] dark:bg-[radial-gradient(60%_80%_at_100%_0%,rgba(14,165,233,0.18),transparent_70%)]"></div>
+    <div class="landing-hero relative overflow-x-clip border-b border-sky-900/10 text-slate-900 dark:border-white/10 dark:text-slate-50">
+    <div class="pointer-events-none absolute inset-0 bg-[radial-gradient(40%_60%_at_85%_20%,rgba(255,255,255,0.9),transparent_70%),radial-gradient(30%_45%_at_65%_75%,rgba(255,255,255,0.7),transparent_70%)] dark:hidden"></div>
+    <div aria-hidden="true" class="pointer-events-none absolute inset-0 text-slate-600 dark:text-slate-300 [mask-image:linear-gradient(transparent_6%,black_24%)]">
+        <div class="absolute inset-0 opacity-[0.05] dark:opacity-[0.06]" style="background-image:linear-gradient(currentColor 1px,transparent 1px),linear-gradient(90deg,currentColor 1px,transparent 1px);background-size:44px 44px;background-position:left bottom"></div>
+    </div>
     <x-site-header overlay />
 
-    {{-- Hero: a light sky gradient, or slate in dark mode --}}
     <section id="content" tabindex="-1" class="relative focus:outline-none" aria-labelledby="hero-title">
-        <div class="relative mx-auto grid max-w-7xl items-start gap-12 px-6 py-14 sm:py-16 lg:grid-cols-[1fr_1.05fr] lg:gap-14">
-            <div class="min-w-0 lg:pt-10">
+        <x-landing-sketches />
+        <div class="relative mx-auto grid max-w-7xl items-center gap-12 px-6 pt-14 pb-28 sm:pt-16 lg:pb-32 lg:grid-cols-[1fr_1.05fr] lg:gap-14">
+            <div data-hero-copy class="min-w-0">
                 {{-- The last line opens on statistics and data science, then shows the applied fields in random order and loops (landing-hero.js); readers and reduced motion get the opener only --}}
                 <h1 id="hero-title" class="text-[clamp(1.4rem,calc((100vw_-_3rem)/11.8),2.25rem)] font-semibold leading-[1.06] tracking-tight sm:text-[2.75rem] lg:text-[2.4rem] xl:text-5xl">
                     {{-- Sized so neither line wraps in the hero column --}}
                     <span class="whitespace-nowrap">Structured workflows for</span>
                     <span class="sr-only">statistics and data science</span>
-                    <span data-hero-words aria-hidden="true" class="grid overflow-hidden pb-[0.08em] text-sky-700 dark:text-sky-300">
+                    <span data-hero-words aria-hidden="true" class="grid overflow-hidden pb-[0.08em] text-sky-600 dark:text-sky-300">
                         @foreach (['statistics and data science', 'biostatistics', 'econometrics', 'epidemiology', 'bioinformatics', 'psychometrics', 'social statistics'] as $i => $word)
                             <span data-hero-word @class(['[grid-area:1/1] whitespace-nowrap transition duration-500 ease-out', 'translate-y-full opacity-0' => $i > 0])>{{ $word }}</span>
                         @endforeach
@@ -56,7 +59,7 @@
                         'cli' => ['CLI tool', 'heroicon-o-command-line'],
                     ])->only(array_keys(\App\Support\Docs\Products::listed()));
                 @endphp
-                <div class="mt-12 flex flex-wrap items-center gap-3">
+                <div class="mt-8 flex flex-wrap items-center gap-3">
                     <a href="{{ auth()->check() ? route('dashboard') : route('register') }}" class="rounded-md bg-sky-700 px-5 py-2.5 font-medium text-white hover:bg-sky-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500">{{ auth()->check() ? 'Open dashboard' : 'Create a Framework Cloud account' }}</a>
                     <a href="{{ route('guide') }}" class="rounded-md py-2.5 font-medium text-slate-700 hover:bg-white/50 max-sm:pl-1 max-sm:hover:bg-transparent max-sm:hover:underline sm:px-4 dark:text-slate-200 dark:hover:bg-white/5">Read the docs <span aria-hidden="true">&rarr;</span></a>
                 </div>

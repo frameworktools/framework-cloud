@@ -15,7 +15,7 @@ written to public/images/landing/cloud/ as {name}-{theme}.webp (2560 wide) and
     scripts/landing-screenshots versions sharing   only these screens
     scripts/landing-screenshots --no-seed --no-build
 
-Needs Herd serving https://framework-cloud.test, Google Chrome, uv, and
+Needs Herd serving the local APP_URL, Google Chrome, uv, and
 cwebp. A Vite dev server's public/hot file is moved aside while capturing so
 pages load the built assets, then put back.
 """
@@ -31,7 +31,6 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parent.parent
-BASE = "https://framework-cloud.test"
 EMAIL = "ada@example.org"
 OUT = ROOT / "public/images/landing/cloud"
 PNG = Path("/tmp/landing-screenshots")
@@ -47,6 +46,14 @@ def ids() -> dict:
     code = r"""
         $u = App\Models\User::where('email', '%s')->firstOrFail();
         $p = $u->projects()->where('slug', 'penguin-study')->firstOrFail();
+        foreach (App\Models\Document::where('project_id', $p->id)->with('versions')->get() as $doc) {
+            foreach ($doc->versions as $version) {
+                if (! Storage::disk($version->disk())->exists($version->disk_path)) {
+                    echo json_encode(['missing' => $doc->slug]);
+                    return;
+                }
+            }
+        }
         $docs = App\Models\Document::where('project_id', $p->id)->pluck('id', 'slug');
         echo json_encode([
             'blueprint' => App\Models\Blueprint::where('user_id', $u->id)->value('id'),
@@ -117,13 +124,13 @@ def screens(i: dict) -> list[tuple]:
 
 
 # Herd's "Edit with Herd" widget, and anything else that only exists locally
-HIDE = """
+HIDE = r"""
     for (const el of document.querySelectorAll('body *')) {
         if (el.shadowRoot && el.shadowRoot.innerHTML.includes('Herd')) el.remove();
     }
     document.querySelectorAll('[class*=phpdebugbar], #herd-dump').forEach((el) => el.remove());
     // Links and commands name framework.pub, as they do there
-    const local = /https?:\/\/framework(-cloud)?\.test/g;
+    const local = /https?:\/\/[a-zA-Z0-9.-]+\.test/g;
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     while (walker.nextNode()) {
         if (walker.currentNode.nodeValue.includes('.test')) walker.currentNode.nodeValue = walker.currentNode.nodeValue.replace(local, 'https://framework.pub');
@@ -151,12 +158,17 @@ def main() -> None:
     parser.add_argument("--no-build", action="store_true")
     args = parser.parse_args()
 
+    base = php("tinker", "--execute", 'echo config("app.url");').strip().rstrip("/")
+    if not re.fullmatch(r"https://[a-zA-Z0-9.-]+\.test", base):
+        sys.exit("Use the local Herd URL for APP_URL when capturing demo screens.")
     if not args.no_seed:
         php("db:seed", "--class=Database\\Seeders\\LandingDemoSeeder")
     if not args.no_build:
         subprocess.run(["npm", "run", "build"], cwd=ROOT, check=True, capture_output=True)
 
     i = ids()
+    if "missing" in i:
+        sys.exit(f"Missing demo files for {i['missing']}. Restore local storage or run without --no-seed.")
     todo = [s for s in screens(i) if not args.only or s[0] in args.only]
     PNG.mkdir(parents=True, exist_ok=True)
     OUT.mkdir(parents=True, exist_ok=True)
@@ -171,7 +183,7 @@ def main() -> None:
             link = re.search(r"https?://\S+?(/auth/magic/\S+)", php("fw:login-link", EMAIL)).group(1)
             ctx = browser.new_context(ignore_https_errors=True)
             page = ctx.new_page()
-            page.goto(BASE + link)
+            page.goto(base + link)
             page.locator("form button[type=submit]").click()
             page.wait_for_url(lambda url: "/auth/magic" not in url)
             state = ctx.storage_state()
@@ -185,7 +197,10 @@ def main() -> None:
                 ctx.route(re.compile(r".*/projects/penguin-study(\?.*)?$"), show_downloads)
                 page = ctx.new_page()
                 for name, path, prepare in todo:
-                    page.goto(BASE + path, wait_until="networkidle")
+                    print(f"Loading {name}-{theme}", flush=True)
+                    response = page.goto(base + path, wait_until="networkidle")
+                    if not response.ok:
+                        sys.exit(f"{name}: HTTP {response.status}")
                     if "/login" in page.url:
                         sys.exit(f"{name}: not signed in")
                     page.evaluate(HIDE)

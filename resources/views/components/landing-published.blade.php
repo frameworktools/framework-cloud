@@ -18,7 +18,7 @@
 @endphp
 <div data-publish-demo class="min-w-0 overflow-hidden rounded-xl ring-1 ring-slate-400/20">
     {{-- The call: header matches the editors above (tabs left, path right) --}}
-    <div class="bg-[#0c1526] text-slate-100">
+    <div class="bg-terminal text-slate-100">
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 px-3 py-2">
             <div role="tablist" aria-label="Publishing language" class="flex gap-1">
                 @foreach ($languages as $key => $language)

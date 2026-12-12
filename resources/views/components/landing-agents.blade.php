@@ -38,7 +38,7 @@
         </div>
 
         {{-- The conversation, drawn like the code panels --}}
-        <div class="min-w-0 overflow-hidden rounded-xl bg-[#0c1526] text-sm text-slate-200 shadow-panel-deep ring-1 ring-white/10 dark:shadow-panel-deep-dark">
+        <div class="min-w-0 overflow-hidden rounded-xl bg-terminal text-sm text-slate-200 shadow-panel-deep ring-1 ring-white/10 dark:shadow-panel-deep-dark">
             <div class="flex items-center justify-between border-b border-white/10 px-5 py-3 text-xs text-slate-400">
                 <span>Claude, connected to Framework Cloud</span>
                 <span class="hidden font-mono sm:inline">framework.pub/mcp</span>

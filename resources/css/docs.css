@@ -1,6 +1,7 @@
 /* The r., py., and cli.framework.pub docs sites (resources/views/docs). A
    separate build from app.css so the docs pages stay independent of the app. */
 @import 'tailwindcss' source(none);
+@import './brand.css';
 @plugin '@tailwindcss/typography';
 
 @source '../views/docs';

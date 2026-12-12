@@ -43,13 +43,15 @@ or "library" wording.
 
 ## Color
 
-- One accent: sky-700 (`--color-accent`), text shade sky-700 in light and
-  sky-400 in dark (`--color-accent-content`). It fills the one primary button
-  per view and marks the current tab and nav item. Nothing else is blue.
-- **Links are not blue by default.** Inline links use `UiLink`: slate-800 with a
-  quiet underline. Actions are buttons, never bare blue text.
-- Greys are slate. Status colours: emerald for done, amber for warnings, red
-  for errors and destructive actions only.
+- Brick is the product accent. `resources/css/brand.css` maps the shared
+  `sky` utilities to Brick and `slate` to neutral greys. Use `--color-accent`
+  for the primary button and `--color-accent-content` for active text.
+  Keep secondary buttons neutral in both themes.
+- Inline links use `UiLink` with slate-800 and a quiet underline. Actions use buttons.
+- Use emerald for done and amber for warnings. Reserve the separate `red`
+  scale for errors and destructive actions.
+- Use the full scaffold in `/images/brick.svg` for headers and the simplified
+  `/images/brick-icon.svg` for the favicon.
 
 ## Components (resources/js/Components)
 

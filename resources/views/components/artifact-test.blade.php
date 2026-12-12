@@ -21,7 +21,7 @@
         $pad = $high > $low ? ($high - $low) * 0.15 : 1;
         $plot = \Phiz\Plot::of([$row])
             ->aes(y: 'label', x: 'low', xend: 'high', yend: 'label')
-            ->segment(color: '#0ea5e9', linewidth: 3)
+            ->segment(color: '#ce432f', linewidth: 3)
             ->labs(x: "{$percent} confidence interval", y: null)
             ->xlim($low - $pad, $high + $pad)
             ->theme(font: 'Instrument Sans, ui-sans-serif, system-ui, sans-serif', baseSize: 12, panelBorder: 'none', grid: true,
@@ -31,7 +31,7 @@
             ->height(56)
             ->tooltip(['label', 'low', 'high', ...($point !== null ? ['estimate'] : [])]);
         if ($point !== null) {
-            $plot = $plot->point(aes: ['x' => 'estimate'], color: '#0ea5e9', size: 80);
+            $plot = $plot->point(aes: ['x' => 'estimate'], color: '#ce432f', size: 80);
         }
         if ($null !== null) {
             $plot = $plot->vline($null['value'], linetype: 'dashed', color: '#94a3b8');

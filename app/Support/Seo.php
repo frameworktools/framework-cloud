@@ -27,7 +27,7 @@ class Seo
             '@id' => self::home().'#organization',
             'name' => self::SITE_NAME,
             'url' => self::home(),
-            'logo' => rtrim(config('app.url'), '/').'/images/logo-80.webp',
+            'logo' => rtrim(config('app.url'), '/').'/images/brick.svg',
             'sameAs' => ['https://github.com/frameworktools'],
         ];
     }

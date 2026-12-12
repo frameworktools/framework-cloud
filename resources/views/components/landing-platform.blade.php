@@ -68,8 +68,8 @@
                             <div class="overflow-hidden rounded-lg shadow-lg ring-1 shadow-slate-900/10 ring-slate-800/10 dark:shadow-black/30 dark:ring-white/15">
                                 @foreach ($slides as [$image, $caption, $alt])
                                     <div data-cloud-slide @unless ($loop->first) hidden @endunless>
-                                        <img src="/images/landing/cloud/{{ $image }}-light.webp" srcset="/images/landing/cloud/{{ $image }}-light-1280.webp 1280w, /images/landing/cloud/{{ $image }}-light.webp 2560w" sizes="(min-width: 1152px) 1152px, 100vw" alt="{{ $alt }}" width="2560" height="1660" loading="lazy" decoding="async" class="block w-full dark:hidden">
-                                        <img src="/images/landing/cloud/{{ $image }}-dark.webp" srcset="/images/landing/cloud/{{ $image }}-dark-1280.webp 1280w, /images/landing/cloud/{{ $image }}-dark.webp 2560w" sizes="(min-width: 1152px) 1152px, 100vw" alt="{{ $alt }}" width="2560" height="1660" loading="lazy" decoding="async" class="hidden w-full dark:block">
+                                        <img src="/images/landing/cloud/{{ $image }}-light.webp?v=brick" srcset="/images/landing/cloud/{{ $image }}-light-1280.webp?v=brick 1280w, /images/landing/cloud/{{ $image }}-light.webp?v=brick 2560w" sizes="(min-width: 1152px) 1152px, 100vw" alt="{{ $alt }}" width="2560" height="1660" loading="lazy" decoding="async" class="block w-full dark:hidden">
+                                        <img src="/images/landing/cloud/{{ $image }}-dark.webp?v=brick" srcset="/images/landing/cloud/{{ $image }}-dark-1280.webp?v=brick 1280w, /images/landing/cloud/{{ $image }}-dark.webp?v=brick 2560w" sizes="(min-width: 1152px) 1152px, 100vw" alt="{{ $alt }}" width="2560" height="1660" loading="lazy" decoding="async" class="hidden w-full dark:block">
                                     </div>
                                 @endforeach
                             </div>

@@ -1,0 +1,30 @@
+/* The app, reader, and docs all use Tailwind's sky scale for the product
+   accent. Define that scale once so the same utilities render Brick everywhere. */
+@theme {
+    --color-sky-50: #fff7f4;
+    --color-sky-100: #fce7df;
+    --color-sky-200: #fac3b5;
+    --color-sky-300: #ff9981;
+    --color-sky-400: #f77d62;
+    --color-sky-500: #e65b41;
+    --color-sky-600: #ce432f;
+    --color-sky-700: #b53c28;
+    --color-sky-800: #94301f;
+    --color-sky-900: #71291f;
+    --color-sky-950: #411610;
+
+    --color-slate-50: #fafafa;
+    --color-slate-100: #f3f3f4;
+    --color-slate-200: #e6e6e8;
+    --color-slate-300: #d3d3d7;
+    --color-slate-400: #a2a3ac;
+    --color-slate-500: #6b6d78;
+    --color-slate-600: #51535e;
+    --color-slate-700: #3c3d46;
+    --color-slate-800: #292a31;
+    --color-slate-900: #1b1c22;
+    --color-slate-950: #101115;
+
+    --color-terminal: #191a20;
+}
+.dark { --color-terminal: #101115; }

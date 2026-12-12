@@ -41,7 +41,7 @@
                                 <a href="{{ $repoUrl }}" class="flex w-fit max-w-full items-center gap-1.5 text-sm text-slate-700 hover:text-slate-950 dark:text-slate-300 dark:hover:text-white"><x-icon-github class="size-4 shrink-0" /><span class="truncate font-mono text-xs">{{ $repo }}</span></a>
                             @endif
                             @if ($command)
-                                <code class="block overflow-hidden rounded-lg bg-[#0c1526] px-2.5 py-2 font-mono text-xs whitespace-nowrap text-slate-100 ring-1 ring-slate-400/20 shadow-[0_4px_12px_-4px_rgba(15,23,42,0.25)] dark:shadow-[0_4px_12px_-4px_rgba(0,0,0,0.6)]"><span class="block overflow-hidden [mask-image:linear-gradient(to_right,black_75%,transparent)]">{{ $command }}</span></code>
+                                <code class="block overflow-hidden rounded-lg bg-terminal px-2.5 py-2 font-mono text-xs whitespace-nowrap text-slate-100 ring-1 ring-slate-400/20 shadow-[0_4px_12px_-4px_rgba(15,23,42,0.25)] dark:shadow-[0_4px_12px_-4px_rgba(0,0,0,0.6)]"><span class="block overflow-hidden [mask-image:linear-gradient(to_right,black_75%,transparent)]">{{ $command }}</span></code>
                             @elseif ($action === 'zip')
                                 <a href="{{ route('projects.create', ['destination' => 'download']) }}" class="flex w-fit items-center gap-1.5 py-2 text-sm font-medium text-sky-700 hover:text-sky-900 dark:text-sky-400 dark:hover:text-sky-300"><x-heroicon-m-arrow-down-tray class="size-4 shrink-0" />Download penguin-study.zip</a>
                             @elseif ($action === 'blueprint')

@@ -72,7 +72,7 @@
     $forest = fn (array $data, int|float $reference, string $axis) => \Phiz\Plot::of($data)
         ->aes(x: 'estimate', y: \Phiz\field('term', 'nominal', sort: array_column($data, 'term')), xmin: 'lower', xmax: 'upper')
         ->vline($reference, linetype: 'dashed', color: '#94a3b8')
-        ->pointrange(color: '#0ea5e9', size: 80, linewidth: 2)
+        ->pointrange(color: '#ce432f', size: 80, linewidth: 2)
         ->labs(x: $axis, y: null)
         ->tooltip(['term', 'estimate', ...($anyInterval ? ['lower', 'upper'] : []),
             ...array_values(array_filter(['std_error', 'p_value'], fn ($key) => array_column($data, $key) !== []))]);

@@ -183,7 +183,7 @@
             A Framework for
             <span class="sr-only">best practices</span>
             {{-- Stacked in one grid cell so the line keeps the longest tagline's width; landing-hero.js slides in the selected topic's --}}
-            <span data-practice-words aria-hidden="true" class="grid justify-items-center overflow-hidden pb-[0.08em] text-sky-700 dark:text-sky-300">
+            <span data-practice-words aria-hidden="true" class="grid justify-items-center overflow-hidden pb-[0.08em] text-sky-600 dark:text-sky-300">
                 @foreach ($topics as $key => $topic)
                     <span data-practice-word="{{ $key }}" @class(['[grid-area:1/1] text-balance sm:whitespace-nowrap transition duration-500 ease-out motion-reduce:transition-none', 'translate-y-full opacity-0' => $key !== $first])>{{ $taglines[$key] }}</span>
                 @endforeach
@@ -220,7 +220,7 @@
                                 @if (isset($variants['map']))
                                     @php([$mapTree, $mapParts] = $variants['map'])
                                     <div class="grid gap-6 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1fr)] lg:items-start">
-                                        <div class="overflow-hidden rounded-lg bg-[#0c1526] ring-1 ring-slate-400/20">
+                                        <div class="overflow-hidden rounded-lg bg-terminal ring-1 ring-slate-400/20">
                                             <x-folder-tree :text="$mapTree" />
                                         </div>
                                         <dl class="divide-y divide-slate-800/10 dark:divide-white/10">
@@ -244,7 +244,7 @@
                                                 <div class="mt-2 space-y-2">
                                                     @foreach ($blocks as $block)
                                                         @php([$file, $code] = $block)
-                                                        <div @class(['overflow-hidden rounded-lg bg-[#0c1526] ring-1 ring-slate-400/20', 'opacity-80' => $loop->parent->first])>
+                                                        <div @class(['overflow-hidden rounded-lg bg-terminal ring-1 ring-slate-400/20', 'opacity-80' => $loop->parent->first])>
                                                             @if ($file)
                                                                 <p class="border-b border-white/10 px-3 py-1.5 font-mono text-[0.7rem] text-slate-400">{{ $file }}</p>
                                                             @endif

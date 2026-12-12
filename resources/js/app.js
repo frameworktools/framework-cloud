@@ -21,5 +21,5 @@ createInertiaApp({
         document.body.appendChild(dialog);
         createApp(ConfirmDialog).mount(dialog);
     },
-    progress: { color: '#0ea5e9' },
+    progress: { color: '#ce432f' },
 });

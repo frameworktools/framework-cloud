@@ -46,7 +46,7 @@
     </div>
 
     <x-landing-frame bare shadow="xl" class="mt-10">
-    <div data-setup-tabs class="overflow-hidden rounded-xl bg-[#0c1526] text-slate-100 ring-1 ring-slate-400/20">
+    <div data-setup-tabs class="overflow-hidden rounded-xl bg-terminal text-slate-100 ring-1 ring-slate-400/20">
         <div class="grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
             <div class="min-w-0 border-b border-white/10 px-3 py-2.5 sm:px-4 lg:border-r">
             <div role="tablist" aria-label="Example language" class="flex w-fit max-w-full gap-1 overflow-x-auto rounded-lg bg-white/5 p-0.5">
