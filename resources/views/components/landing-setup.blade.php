@@ -77,15 +77,15 @@
                                         <span class="font-medium">{{ $title }}</span>
                                         <span class="ml-auto truncate font-mono text-[11px] text-slate-500 dark:text-slate-400">{{ $language['labels'][$label] }}</span>
                                     </summary>
-                                    <pre tabindex="0" class="{{ $pre }} px-3"><code>{{ implode("\n", $output[$part]) }}</code></pre>
+                                    <pre tabindex="0" class="{{ $pre }} px-3"><samp>{{ implode("\n", $output[$part]) }}</samp></pre>
                                 </details>
                             @endforeach
                             <div class="grid gap-3 sm:grid-cols-2">
-                                <div class="{{ $card }}"><p class="{{ $cardHead }}">{{ $language['labels'][1] }}</p><pre tabindex="0" class="{{ $pre }} px-2.5"><code>{{ implode("\n", $output['table']) }}</code></pre></div>
+                                <div class="{{ $card }}"><p class="{{ $cardHead }}">{{ $language['labels'][1] }}</p><pre tabindex="0" class="{{ $pre }} px-2.5"><samp>{{ implode("\n", $output['table']) }}</samp></pre></div>
                                 <img src="/images/landing/setup/{{ $key }}-figure.svg" alt="Scatterplot of body mass against flipper length for 342 penguins, colored by species" loading="lazy" class="aspect-[3/2] w-full self-start rounded-lg bg-white object-contain p-1 ring-1 ring-slate-200 dark:ring-0">
                             </div>
                         @else
-                            <div class="{{ $card }}"><pre tabindex="0" class="{{ $pre }} px-3"><code>{{ $cli }}</code></pre></div>
+                            <div class="{{ $card }}"><pre tabindex="0" class="{{ $pre }} px-3"><samp>{{ $cli }}</samp></pre></div>
                         @endif
 
                         {{-- Published --}}

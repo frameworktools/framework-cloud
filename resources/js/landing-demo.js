@@ -1,11 +1,9 @@
 import { initBayes } from './landing-bayes';
 import { displayValue, tablePage } from './artifact-reader';
 import csv from '../examples/homepage/penguins.csv?raw';
-import pooled from '../examples/homepage/penguin-model-v1.json';
-import adjusted from '../examples/homepage/penguin-model-v2.json';
+import axes from '../examples/homepage/plots/axes.json';
 
 const names = ['Adelie', 'Chinstrap', 'Gentoo'];
-const palette = ['#2395df', '#ed932a', '#0bb49c'];
 const rows = csv.trim().split('\n').slice(1).map(row => row.split(','));
 const data = rows.map(([species,,,, length, mass]) => {
     return [names.indexOf(species), Number(length), Number(mass)];
@@ -17,13 +15,18 @@ export function initBackground(plot) {
 
 export function initResults(root, setHidden) {
     const mounted = new WeakSet();
-    let showModel;
+    let showPlot, showModel;
     return (index, language) => {
         root.querySelectorAll('[data-output]').forEach(panel => {
             setHidden(panel, Number(panel.dataset.output) !== index);
         });
         if (index === 0) {
-            showModel ??= initModel(root, data, names, palette);
+            showPlot ??= initPlot(root);
+            showPlot(language);
+            return;
+        }
+        if (index === 1) {
+            showModel ??= initModel(root);
             showModel(language);
             return;
         }
@@ -65,46 +68,50 @@ function mountPreview(panel) {
     render();
 }
 
-function initModel(root, data, names, palette) {
+function initModel(root) {
     const $ = selector => root.querySelector(selector);
-    const chart = $('[data-chart]');
-    const plot = chart.querySelector('svg');
-    const tip = $('[data-tip]');
-    const x = v => 34 + (v - 170) * 4.2;
-    const y = v => 136 - (v - 2500) * .03;
     const modelLink = $('[data-model-link="r"]');
     let version = '2';
 
-    function draw(fit) {
-        const model = fit === '1' ? pooled : adjusted;
-        root.querySelectorAll('[data-fit]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.fit === fit)));
-        modelLink.href = modelLink.href.replace(/\/versions\/\d+$/, '/versions/' + fit);
-        const coef = model.tables[0].rows.map(row => row[1]);
-        let svg = '<g font-size="8" fill="currentColor">';
-        for (let v = 3000; v <= 6000; v += 1000) {
-            svg += `<path d="M34 ${y(v)}H290" stroke="currentColor" opacity=".18" stroke-dasharray="3 3"/><text x="27" y="${y(v)+3}" text-anchor="end">${v/1000} kg</text>`;
-        }
-        for (let v = 170; v <= 230; v += 10) svg += `<text x="${x(v)}" y="148" text-anchor="middle">${v}</text>`;
-        svg += '<text x="160" y="164" text-anchor="middle">Flipper length (mm)</text></g>';
-        data.forEach(([i,l,m],n) => {
-            svg += `<circle data-n="${n}" cx="${x(l)}" cy="${y(m)}" r="2.15" opacity=".72" fill="${palette[i]}"/>`;
+    function showTable(key) {
+        root.querySelectorAll('[data-model-table]').forEach(table => {
+            table.hidden = table.dataset.modelTable !== key;
         });
-        for (let i = 0; i < (model === pooled ? 1 : 3); i++) {
-            const values = data.filter(r => model === pooled || r[0] === i).map(r => r[1]);
-            const a = Math.min(...values), b = Math.max(...values);
-            const predict = l => y(coef[0] + coef[1]*l + (i ? coef[i+1] : 0));
-            svg += `<line pointer-events="none" x1="${x(a)}" x2="${x(b)}" y1="${predict(a)}" y2="${predict(b)}" stroke="${model === pooled ? 'currentColor' : palette[i]}" stroke-width="2" stroke-linecap="round"/>`;
-        }
-        plot.innerHTML = svg;
-        tip.hidden = true;
     }
 
     root.querySelectorAll('[data-fit]').forEach(button => button.addEventListener('click', () => {
         version = button.dataset.fit;
-        draw(version);
+        root.querySelectorAll('[data-fit]').forEach(tab => tab.setAttribute('aria-pressed', String(tab === button)));
+        modelLink.href = modelLink.href.replace(/\/versions\/\d+$/, '/versions/' + version);
+        showTable('r' + version);
     }));
+    return language => {
+        $('[data-fit-tabs]').hidden = language !== 'r';
+        root.querySelectorAll('[data-model-link]').forEach(link => {
+            link.hidden = link.dataset.modelLink !== language;
+        });
+        showTable(language === 'r' ? 'r' + version : language);
+    };
+}
+
+function initPlot(root) {
+    const chart = root.querySelector('[data-chart]');
+    const plot = chart.querySelector('img');
+    const tip = chart.querySelector('[data-tip]');
+    let points;
+
     function inspect(event) {
-        const point = data[event.target.dataset.n];
+        const bounds = plot.getBoundingClientRect();
+        const x = event.clientX - bounds.left, y = event.clientY - bounds.top;
+        let nearest = event.pointerType === 'touch' ? 12 : 4;
+        let point;
+        points.forEach(([px, py], i) => {
+            const distance = Math.hypot(x - px * bounds.width, y - py * bounds.height);
+            if (distance < nearest) {
+                nearest = distance;
+                point = data[i];
+            }
+        });
         tip.hidden = !point;
         if (!point) return;
         const box = chart.getBoundingClientRect();
@@ -115,11 +122,14 @@ function initModel(root, data, names, palette) {
     plot.addEventListener('pointermove', inspect);
     plot.addEventListener('pointerdown', inspect);
     plot.addEventListener('pointerleave', () => tip.hidden = true);
-    return language => {
-        $('[data-fit-tabs]').hidden = language !== 'r';
-        root.querySelectorAll('[data-model-link]').forEach(link => {
-            link.hidden = link.dataset.modelLink !== language;
+    return key => {
+        root.querySelectorAll('[data-plot-link]').forEach(link => {
+            link.hidden = link.dataset.plotLink !== key;
         });
-        draw(language === 'r' ? version : '2');
+        // Keep the exports intact. Project the same observations onto their axes for inspection.
+        const { x, y } = axes[key];
+        plot.src = new URL(`../examples/homepage/plots/${key}.svg`, import.meta.url).href;
+        points = data.map(([, length, mass]) => [x[0] * length + x[1], y[0] * mass + y[1]]);
+        tip.hidden = true;
     };
 }

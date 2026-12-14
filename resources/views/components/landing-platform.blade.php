@@ -56,7 +56,7 @@
             <div class="grid min-w-0 md:grid-cols-[16rem_minmax(0,1fr)]">
                 <div role="tablist" aria-label="Framework Cloud features" aria-orientation="vertical" class="flex gap-1 overflow-x-auto border-b border-slate-800/10 p-2 md:flex-col md:overflow-visible md:border-r md:border-b-0 dark:border-white/10">
                     @foreach ($screens as $key => [$title, $summary])
-                        <button type="button" role="tab" id="cloud-tab-{{ $key }}" aria-controls="cloud-screen-{{ $key }}" aria-selected="{{ $loop->first ? 'true' : 'false' }}" tabindex="{{ $loop->first ? '0' : '-1' }}" data-cloud-tab="{{ $key }}" class="w-52 shrink-0 rounded-lg px-3 py-2.5 text-left hover:bg-slate-50 aria-selected:bg-sky-50 md:w-auto dark:hover:bg-white/5 dark:aria-selected:bg-white/10">
+                        <button type="button" role="tab" id="cloud-tab-{{ $key }}" aria-controls="cloud-screen-{{ $key }}" aria-selected="{{ $loop->first ? 'true' : 'false' }}" tabindex="{{ $loop->first ? '0' : '-1' }}" data-cloud-tab="{{ $key }}" class="w-52 shrink-0 rounded-lg px-3 py-2.5 text-left hover:bg-slate-50 aria-selected:bg-sky-50 max-md:flex max-md:flex-col md:w-auto dark:hover:bg-white/5 dark:aria-selected:bg-white/10">
                             <span class="block text-sm font-medium text-slate-900 dark:text-white">{{ $title }}</span>
                             <span class="mt-0.5 block text-xs leading-relaxed text-slate-600 dark:text-slate-300">{{ $summary }}</span>
                         </button>

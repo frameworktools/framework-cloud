@@ -1,6 +1,19 @@
 @php
     $examples = [
-        ['title' => 'Project setup', 'description' => 'Folders, settings, and agent instructions from one project definition.', 'r' => "library(framework)\n\nnew_project(\"penguin-study\")\n\n# Or use a project from Framework Cloud\nnew_project(key = \"<project token>\")", 'python' => "import framework as fw\n\nfw.new_project(\"penguin-study\")\n\n# Or use a project from Framework Cloud\nfw.new_project(key=\"<project token>\")", 'cli' => 'fw new penguin-study', 'stata' => "// Create the project with the Framework CLI:\n//   fw new penguin-study --lang stata\n\n// Then, in Stata, from the project folder\nfw_project\ndisplay \"\$fw_inputs_raw\""],
+        [
+            'title' => 'Publish a plot',
+            'r' => "library(framework)\nlibrary(ggplot2)\nscaffold()\n\npenguins <- data_read(\"inputs.raw.penguins\")\n\nplot <- ggplot(penguins, aes(flipper_length_mm,\n                             body_mass_g, color = species)) +\n  geom_point() +\n  labs(x = \"Flipper length (mm)\", y = \"Body mass (g)\") +\n  theme_classic()\n\npublish(plot, slug = \"flipper-and-mass\")",
+            'python' => "import framework as fw\nimport seaborn as sns\nfw.scaffold()\n\npenguins = fw.data_read(\"inputs.raw.penguins\")\n\nplot = sns.scatterplot(\n    penguins, x=\"flipper_length_mm\",\n    y=\"body_mass_g\", hue=\"species\"\n)\nplot.set(xlabel=\"Flipper length (mm)\", ylabel=\"Body mass (g)\")\nsns.despine()\nfw.publish(plot, slug=\"flipper-and-mass\")",
+            'stata' => "fw_project\nfw_use inputs.raw.penguins, clear\ndestring body_mass_g flipper_length_mm, replace force\nencode species, generate(species_id)\n\nseparate body_mass_g, by(species_id) veryshortlabel\nscatter body_mass_g? flipper_length_mm, ///\n    ytitle(\"Body mass (g)\") xtitle(\"Flipper length (mm)\")\n\nlocal file \"\$fw_outputs_figures/flipper-and-mass.svg\"\ngraph export \"`file'\", replace\nfw_publish \"`file'\", slug(flipper-and-mass)",
+        ],
+        [
+            'title' => 'Publish a model',
+            'description' => 'Project packages and functions load through scaffold().',
+            'r' => "library(framework)\nscaffold()\n\n# Read cataloged data\npenguins <- data_read(\"inputs.raw.penguins\")\n\n# Fit a model\nmodel <- lm(body_mass_g ~ flipper_length_mm + species,\n            data = penguins)\n\n# Publish it\npublish(model, slug = \"penguin-body-mass\")",
+            'python' => "import framework as fw\nimport statsmodels.formula.api as smf\nfw.scaffold()\n\n# Read cataloged data\npenguins = fw.data_read(\"inputs.raw.penguins\")\n\n# Fit a model\nformula = \"body_mass_g ~ flipper_length_mm + species\"\nmodel = smf.ols(formula, data=penguins).fit()\n\n# Publish it\nfw.publish(model, slug=\"penguin-body-mass\")",
+            'stata' => "fw_project\n\n// Read cataloged data\nfw_use inputs.raw.penguins, clear\ndestring body_mass_g flipper_length_mm, replace force\nencode species, generate(species_id)\n\n// Fit a model\nregress body_mass_g flipper_length_mm i.species_id\n\n// Publish it\nfw_publish, estimates slug(penguin-body-mass)",
+            'cli' => 'fw project bootstrap',
+        ],
         ['title' => 'Read and save cataloged data', 'description' => 'Project packages, helper functions, and settings at the start of each analysis.', 'r' => "library(framework)\nscaffold()\n\n# Read a cataloged dataset; its hash is recorded\npenguins <- data_read(\"inputs.raw.penguins\")\n\n# Add body mass in kilograms\nanalysis <- transform(penguins, body_mass_kg = body_mass_g / 1000)\n\n# Save it to the catalog under a new name\ndata_save(analysis, \"inputs.final.analysis\")\ndata_info(\"inputs.final.analysis\")", 'python' => "import framework as fw\nfw.scaffold()\n\n# Read a cataloged dataset; its hash is recorded\npenguins = fw.data_read(\"inputs.raw.penguins\")\n\n# Add body mass in kilograms\nanalysis = penguins.assign(body_mass_kg=penguins[\"body_mass_g\"] / 1000)\n\n# Save it to the catalog under a new name\nfw.data_save(analysis, \"inputs.final.analysis\")\nfw.data_info(\"inputs.final.analysis\")", 'cli' => 'fw project bootstrap', 'stata' => "fw_project\n\n// Read a cataloged dataset; its checksum is checked\nfw_use inputs.raw.penguins, clear\n\n// Add body mass in kilograms\ndestring body_mass_g, replace force\ngenerate body_mass_kg = body_mass_g / 1000\n\n// Save it under a new name; fw_save records\n// its SHA-256 checksum and datasignature\nfw_save inputs.final.analysis"],
         ['title' => 'Publish a searchable results table', 'description' => 'Interactive tables and versioned outputs on Cloud, Pages, a folder, or object storage.', 'r' => "library(framework)\nscaffold()\n\nresults <- data.frame(\n  group = c(\"Control\", \"Treatment\"),\n  estimate = c(1.24, 1.87),\n  std_error = c(0.11, 0.13)\n)\n\n# Publish a searchable table with its own link\npublish(results, slug = \"study-results\",\n        title = \"Study results\",\n        description = \"Estimates by group\")", 'python' => "import framework as fw\nimport pandas as pd\nfw.scaffold()\n\nresults = pd.DataFrame({\n    \"group\": [\"Control\", \"Treatment\"],\n    \"estimate\": [1.24, 1.87],\n    \"std_error\": [0.11, 0.13],\n})\n\n# Publish a searchable table with its own link\nfw.publish(results, slug=\"study-results\",\n           title=\"Study results\")", 'cli' => 'fw publish results.csv --to cloud', 'stata' => "fw_project\n\nclear\ninput str9 group estimate std_error\n\"Control\"   1.24 0.11\n\"Treatment\" 1.87 0.13\nend\n\n// Publish a searchable table with its own link\nlocal file \"\$fw_outputs_tables/study-results.csv\"\nexport delimited \"`file'\", replace\nfw_publish \"`file'\", slug(study-results) ///\n    title(\"Study results\")"],
         ['title' => 'Query a named database connection', 'description' => 'Named connections and query helpers. Credentials stay in environment variables.', 'r' => "library(framework)\nscaffold()\n\n# study_db is set in settings/connections.yml\nmeasurements <- db_query(\n  \"SELECT species, island, body_mass_g\n     FROM field_measurements\n    WHERE year >= 2008\",\n  \"study_db\"\n)\n\n# Save the result to the catalog\ndata_save(measurements, \"inputs.raw.measurements\")", 'python' => "import framework as fw\nfw.scaffold()\n\n# study_db is set in settings/connections.yml\nmeasurements = fw.db_query(\n    \"\"\"SELECT species, island, body_mass_g\n         FROM field_measurements\n        WHERE year >= 2008\"\"\",\n    \"study_db\",\n)\n\n# Save the result to the catalog\nfw.data_save(measurements, \"inputs.raw.measurements\")", 'cli' => 'fw project status', 'stata' => "// The Stata package does not query databases.\n// Run the query in R or Python and save it\n// with data_save(), or use Stata's odbc.\n\nfw_project\n\n// Load the saved result by name; fw_use checks\n// its checksum against the last record\nfw_use inputs.raw.measurements, clear\n\nsummarize body_mass_g\ntabulate species island"],
@@ -9,15 +22,6 @@
     $highlight = fn (string $code) => \App\Support\ExampleCode::highlight($code);
     // Stata joins the tabs once its docs are listed, like the hero text.
     $languages = ['r' => 'R', 'python' => 'Python'] + (isset(\App\Support\Docs\Products::listed()['stata']) ? ['stata' => 'Stata'] : []);
-    // The first example covers the daily workflow; the carousel fills in each feature.
-    $examples[0] = [
-        'title' => 'Load your project and publish a model',
-        'description' => 'Project packages and functions load through scaffold().',
-        'r' => "library(framework)\nscaffold()\n\n# Read cataloged data\npenguins <- data_read(\"inputs.raw.penguins\")\n\n# Fit a model\nmodel <- lm(body_mass_g ~ flipper_length_mm + species,\n            data = penguins)\n\n# Publish it\npublish(model, slug = \"penguin-body-mass\")",
-        'python' => "import framework as fw\nimport statsmodels.formula.api as smf\nfw.scaffold()\n\n# Read cataloged data\npenguins = fw.data_read(\"inputs.raw.penguins\")\n\n# Fit a model\nformula = \"body_mass_g ~ flipper_length_mm + species\"\nmodel = smf.ols(formula, data=penguins).fit()\n\n# Publish it\nfw.publish(model, slug=\"penguin-body-mass\")",
-        'stata' => "fw_project\n\n// Read cataloged data\nfw_use inputs.raw.penguins, clear\ndestring body_mass_g flipper_length_mm, replace force\nencode species, generate(species_id)\n\n// Fit a model\nregress body_mass_g flipper_length_mm i.species_id\n\n// Publish it\nfw_publish, estimates slug(penguin-body-mass)",
-        'cli' => 'fw project bootstrap',
-    ];
     $group = 'inline-flex rounded-[9px] bg-slate-100/60 p-[3px] ring-1 ring-inset ring-slate-900/5 dark:bg-white/5 dark:ring-white/5';
     $toggle = 'cursor-pointer rounded-[7px] px-2.5 py-[5px] text-xs font-medium text-slate-500 transition-colors hover:text-slate-950 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-sky-500 aria-pressed:bg-white aria-pressed:text-slate-900 aria-pressed:shadow-[0_1px_2px_rgb(15_23_42/0.08),0_0_0_1px_rgb(15_23_42/0.04)] dark:text-slate-400 dark:hover:text-white dark:aria-pressed:bg-slate-700/60 dark:aria-pressed:text-white dark:aria-pressed:shadow-[0_1px_2px_rgb(0_0_0/0.16),inset_0_0_0_1px_rgb(255_255_255/0.05)] sm:px-3 sm:text-[13px]';
 @endphp
@@ -61,10 +65,13 @@
             $files = \App\Support\LandingProject::files($key) + $outputs;
             $projectPanels[$key] = ['label' => $label, 'path' => 'AGENTS.md', 'code' => $files['AGENTS.md']];
             if ($key === 'stata') {
-                $files['do/measurements.do'] = $examples[3]['stata'];
+                $files['do/measurements.do'] = $examples[4]['stata'];
             }
+            $plotPath = match ($key) { 'py' => 'scripts/plot.py', 'stata' => 'do/plot.do', default => 'scripts/plot.R' };
+            $files[$plotPath] = $examples[0][$key === 'py' ? 'python' : $key];
             // One starting file per example. Stata reads the saved measurements.
             $examplePaths[$key] = [
+                $plotPath,
                 match ($key) { 'py' => 'pyproject.toml', 'stata' => 'master.do', default => 'settings.yml' },
                 'settings/data.yml',
                 'outputs/tables/study-results.csv',
@@ -89,5 +96,5 @@
             <button type="button" data-demo-pause aria-label="Pause examples" aria-pressed="false" class="group ml-1 rounded-md p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-950 dark:text-slate-400 dark:hover:bg-white/10 dark:hover:text-white"><x-heroicon-m-pause class="size-4 group-aria-pressed:hidden" /><x-heroicon-m-play class="hidden size-4 group-aria-pressed:block" /></button>
         </div>
     </div>
-    <p class="sr-only" data-demo-status aria-live="off">Scaffolding and analysis example</p>
+    <p class="sr-only" data-demo-status aria-live="off">{{ $examples[0]['title'] }} example</p>
 </div>

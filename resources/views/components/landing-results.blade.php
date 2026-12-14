@@ -1,29 +1,62 @@
 @props(['languages', 'group', 'toggle'])
 @php
-    // The examples account hosts the shared outputs. Only the fitted models
+    // The examples account hosts the shared outputs. Plots and fitted models
     // differ by language, and the R model has two published versions.
     $project = 'https://framework.pub/@examples/penguin-study';
     $model = $project.'/penguin-body-mass';
     $link = 'inline-flex items-center gap-1 text-[13px] font-medium text-sky-700 hover:underline underline-offset-4 dark:text-sky-300';
     $tables = [
-        1 => ['penguin-analysis', 'Penguin body mass in kilograms', ['species', 'bill_length_mm', 'body_mass_kg']],
-        2 => ['study-results', 'Study results', ['group', 'estimate', 'std_error']],
-        3 => ['field-measurements', 'Field measurements since 2008', ['species', 'island', 'body_mass_g']],
-        4 => ['penguin-integrity', 'Penguin data verification', null],
+        2 => ['penguin-analysis', 'Penguin body mass in kilograms', ['species', 'bill_length_mm', 'body_mass_kg']],
+        3 => ['study-results', 'Study results', ['group', 'estimate', 'std_error']],
+        4 => ['field-measurements', 'Field measurements since 2008', ['species', 'island', 'body_mass_g']],
+        5 => ['penguin-integrity', 'Penguin data verification', null],
     ];
 @endphp
 <div data-demo-view-panel="results" hidden class="h-80">
-    <div data-output="0" class="mx-3 sm:mx-6">
-        <div data-chart class="relative mx-auto h-[276px] max-w-[430px]">
-            <div class="flex justify-center gap-4 pt-2 text-xs">
-                @foreach (['Adelie' => '#2395df', 'Chinstrap' => '#ed932a', 'Gentoo' => '#0bb49c'] as $name => $color)
-                    <span><span class="mr-1 inline-block size-2 rounded-full" style="background:{{ $color }}"></span>{{ $name }}</span>
-                @endforeach
+    <div data-output="0" class="mx-3 flex h-full flex-col items-center justify-evenly sm:mx-6">
+        <div data-chart class="relative w-full max-w-[436px]">
+            <div class="w-full rounded-lg border border-slate-900/10 bg-white p-2 sm:p-2.5 dark:border-white/10">
+                <img class="aspect-[5/3] w-full" alt="Heavier penguins tend to have longer flippers.">
             </div>
-            <svg class="absolute inset-x-0 bottom-2 h-[240px] w-full text-slate-600 dark:text-slate-300" viewBox="0 0 300 165" role="img" aria-label="Heavier penguins tend to have longer flippers."></svg>
             <div data-tip hidden class="pointer-events-none absolute rounded-md bg-slate-950 px-2 py-1 text-xs text-white shadow-lg"></div>
         </div>
-        <div class="flex h-11 items-center justify-between">
+        @foreach ($languages as $key => $label)
+            <a data-plot-link="{{ $key }}" @unless ($loop->first) hidden @endunless href="{{ \App\Console\Commands\HomepageExampleCommand::projectUrl($model, $key) }}/flipper-and-mass" target="_blank" rel="noopener" class="h-11 {{ $link }}">View on Framework Cloud <x-heroicon-m-arrow-top-right-on-square class="size-4" /></a>
+        @endforeach
+    </div>
+    <div data-output="1" hidden class="mx-3 mb-3 flex h-77 flex-col overflow-hidden rounded-lg border border-slate-900/10 text-[11px] sm:mx-6 sm:text-[13px] dark:border-white/10">
+        @foreach ($languages as $key => $label)
+            @foreach ($key === 'r' ? ['r1' => 'penguin-model-v1.json', 'r2' => 'penguin-model-v2.json'] : [$key => "$key/penguin-model.json"] as $fit => $file)
+                @php
+                    $artifact = json_decode(file_get_contents(resource_path("examples/homepage/$file")), true);
+                    $coefficients = collect($artifact['tables'])->firstWhere('role', 'coefficients');
+                @endphp
+                <div data-model-table="{{ $fit }}" @if ($fit !== 'r2') hidden @endif class="flex-1 overflow-auto">
+                    <table class="h-full w-full text-right whitespace-nowrap tabular-nums">
+                        <caption class="sr-only">{{ $label }} model coefficients</caption>
+                        <thead class="bg-slate-50 dark:bg-slate-800">
+                            <tr class="h-11">
+                                <th scope="col" class="px-1.5 sm:px-3 text-left font-bold">Term</th>
+                                <th scope="col" class="px-1.5 sm:px-3 font-bold">Estimate</th>
+                                <th scope="col" class="px-1.5 sm:px-3 font-bold"><span class="sm:hidden" aria-label="Standard error">SE</span><span class="max-sm:hidden">Std. error</span></th>
+                                <th scope="col" class="px-1.5 sm:px-3 font-bold">p-value</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-900/5 text-slate-700 dark:divide-white/10 dark:text-slate-200">
+                            @foreach ($coefficients['rows'] as [$term, $estimate, $error, , $p])
+                                <tr>
+                                    <th scope="row" class="px-1.5 text-left font-normal whitespace-normal [overflow-wrap:anywhere] sm:px-3">{{ $term }}</th>
+                                    <td class="px-1.5 sm:px-3 font-mono">{{ number_format($estimate, 2) }}</td>
+                                    <td class="px-1.5 sm:px-3 font-mono">{{ number_format($error, 2) }}</td>
+                                    <td class="px-1.5 sm:px-3 font-mono">{{ $p < 0.001 ? '< 0.001' : number_format($p, 3) }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @endforeach
+        @endforeach
+        <div class="flex h-11 shrink-0 items-center justify-between border-t border-slate-900/10 px-2 sm:px-4 dark:border-white/10">
             <div data-fit-tabs aria-label="Model version" role="group" class="{{ $group }}">
                 <button type="button" class="{{ $toggle }}" data-fit="1" aria-label="Version 1, flipper length" aria-pressed="false">v1</button>
                 <button type="button" class="{{ $toggle }}" data-fit="2" aria-label="Version 2, flipper length and species" aria-pressed="true">v2</button>
@@ -59,7 +92,7 @@
                             <thead class="sticky top-0 bg-slate-50 dark:bg-slate-800">
                                 <tr>
                                     @foreach ($columns as $column)
-                                        <th scope="col" class="h-[38px] px-2 font-medium sm:px-4 {{ $column['type'] === 'number' ? 'text-right' : '' }}">{{ $column['name'] }}</th>
+                                        <th scope="col" class="h-[38px] px-2 font-bold sm:px-4 {{ $column['type'] === 'number' ? 'text-right' : '' }}">{{ $column['name'] }}</th>
                                     @endforeach
                                 </tr>
                             </thead>

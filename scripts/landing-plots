@@ -1,0 +1,101 @@
+#!/usr/bin/env -S uv run --script
+# /// script
+# dependencies = ["seaborn>=0.13"]
+# ///
+"""Regenerate the hero plots. Requires R with ggplot2 and svglite, and Stata (set STATA_BIN if needed)."""
+
+import json
+import os
+import shutil
+import subprocess
+import tempfile
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+import numpy as np
+import seaborn as sns
+import pandas as pd
+from matplotlib import pyplot as plt
+
+SOURCE = Path(__file__).resolve().parents[1] / "resources/examples/homepage"
+OUT = SOURCE / "plots"
+STATA = os.getenv("STATA_BIN") or shutil.which("stata-mp") or "/Applications/Stata/StataMP.app/Contents/MacOS/stata-mp"
+
+R_SCRIPT = """
+library(ggplot2)
+penguins <- na.omit(read.csv('penguins.csv')[c("species","flipper_length_mm","body_mass_g")])
+p <- ggplot(penguins, aes(flipper_length_mm, body_mass_g, colour = species)) +
+  geom_point(size = 1.8, alpha = 0.8) +
+  labs(x = "Flipper length (mm)", y = "Body mass (g)", colour = NULL) +
+  theme_classic(base_size = 13) +
+  theme(legend.position = "bottom", legend.margin = margin(), legend.box.spacing = unit(2, "pt"))
+ggsave("r.svg", p, width = 6, height = 3.6)
+"""
+
+STATA_SCRIPT = """
+clear
+import delimited "penguins.csv", clear
+destring body_mass_g flipper_length_mm, replace force
+encode species, generate(species_id)
+twoway (scatter body_mass_g flipper_length_mm if species_id == 1, msize(small) mcolor("47 100 174")) ///
+       (scatter body_mass_g flipper_length_mm if species_id == 2, msize(small) mcolor("215 83 62")) ///
+       (scatter body_mass_g flipper_length_mm if species_id == 3, msize(small) mcolor("24 141 122")), ///
+       xtitle("Flipper length (mm)") ytitle("Body mass (g)") ///
+       ylabel(3000(1000)6000, angle(horizontal) grid glcolor(gs14) glpattern(dash)) ///
+       xlabel(170(10)230, nogrid) ///
+       legend(order(1 "Adelie" 2 "Chinstrap" 3 "Gentoo") cols(1) position(3) region(lcolor(none))) ///
+       xsize(6) ysize(3.6) scheme(s1color) scale(1.2)
+graph export "stata.svg", replace
+"""
+
+
+def seaborn_plot(penguins, path):
+    sns.set_theme(style='white', rc={'svg.fonttype': 'none', 'svg.hashsalt': 'penguins'})
+    fig, ax = plt.subplots(figsize=(6, 3.6), layout='constrained')
+    sns.scatterplot(penguins, x='flipper_length_mm', y='body_mass_g', hue='species', s=30, ax=ax)
+    ax.set(xlabel='Flipper length (mm)', ylabel='Body mass (g)')
+    sns.despine(ax=ax)
+    ax.legend(loc='upper left', fontsize=10, frameon=False)
+    fig.savefig(path, metadata={'Date': None})
+
+
+def axes(path, rows):
+    # Match native markers to the CSV and verify every point before storing the
+    # two linear maps from observed values to fractions of the image size.
+    svg = ET.parse(path).getroot()
+    width, height = map(float, svg.attrib["viewBox"].split()[2:])
+    if path.stem == "python":
+        marks = svg.find('.//*[@id="PathCollection_1"]').findall(".//{*}use")
+        prefix = ""
+    else:
+        marks = svg.findall(".//{*}circle")[:len(rows)]  # legend keys follow the data
+        prefix = "c"
+        if path.stem == "stata":
+            rows = rows.sort_values("species", kind="stable")
+    result = {}
+    for axis, field, size in [("x", "flipper_length_mm", width), ("y", "body_mass_g", height)]:
+        points = np.array([float(m.attrib[prefix + axis]) for m in marks]) / size
+        transform = np.polyfit(rows[field], points, 1)
+        np.testing.assert_allclose(np.polyval(transform, rows[field]), points, atol=0.00005)
+        result[axis] = transform.round(10).tolist()
+    return result
+
+
+with tempfile.TemporaryDirectory() as work:
+    tmp = Path(work)
+    shutil.copy(SOURCE / "penguins.csv", tmp)
+    data = pd.read_csv(tmp / "penguins.csv").dropna(subset=["flipper_length_mm", "body_mass_g"])
+    seaborn_plot(data, tmp / "python.svg")
+    subprocess.run(["Rscript", "-"], input=R_SCRIPT, text=True, cwd=tmp, check=True)
+    (tmp / "graph.do").write_text(STATA_SCRIPT)
+    subprocess.run([STATA, "-b", "do", "graph.do"], cwd=tmp, check=True)
+    if not (tmp / "stata.svg").exists():
+        raise RuntimeError((tmp / "graph.log").read_text())
+
+    plots = [tmp / f"{key}.svg" for key in ("r", "python", "stata")]
+    transforms = {path.stem: axes(path, data) for path in plots}
+    OUT.mkdir(exist_ok=True)
+    for path in plots:
+        lines = path.read_text().splitlines()
+        (OUT / path.name).write_text("".join(line.rstrip() + "\n" for line in lines))
+    (OUT / "axes.json").write_text(json.dumps(transforms, indent=2) + "\n")

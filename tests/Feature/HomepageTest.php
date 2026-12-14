@@ -19,12 +19,20 @@ class HomepageTest extends TestCase
         $this->assertNotNull($card->querySelector('[data-demo-view="code"][aria-pressed="true"]'));
         $this->assertNotNull($card->querySelector('[data-demo-view-panel="results"][hidden]'));
         $this->assertNotNull($card->querySelector('[data-demo-view-panel="files"][hidden]'));
-        $this->assertCount(5, $card->querySelectorAll('[data-demo-slide]'));
+        $this->assertCount(6, $card->querySelectorAll('[data-demo-slide]'));
+        $this->assertSame('Publish a plot', $card->querySelector('[data-demo-slide="0"]')->getAttribute('aria-label'));
+        $this->assertSame('Publish a model', $card->querySelector('[data-demo-slide="1"]')->getAttribute('aria-label'));
         $code = $card->querySelector('[data-demo-slide]:not([hidden]) [data-demo-code="r"]:not([hidden])');
         $this->assertStringContainsString('library(framework)', $code->textContent);
+        $this->assertStringContainsString('publish(plot, slug = "flipper-and-mass")', $code->textContent);
         // The results are deferred until the first tab switch.
         $panel = $card->querySelector('[data-demo-view-panel="results"]');
         $results = \Dom\HTMLDocument::createFromString($panel->querySelector('template')?->innerHTML ?? $panel->innerHTML, LIBXML_NOERROR);
+        $this->assertCount(6, $results->querySelectorAll('[data-output]'));
+        $this->assertNotNull($results->querySelector('[data-output="0"] [data-chart] img'));
+        $this->assertNull($results->querySelector('[data-output="1"] [data-chart]'));
+        $this->assertCount(2, $results->querySelectorAll('[data-model-table="r1"] tbody tr'));
+        $this->assertCount(4, $results->querySelectorAll('[data-model-table="r2"] tbody tr'));
         $this->assertCount(3, $results->querySelectorAll('[data-table-search]'));
         $this->assertNull($results->querySelector('[data-table-export], [data-table-precision], [data-table-size]'));
         foreach ($results->querySelectorAll('a') as $link) {
@@ -42,9 +50,10 @@ class HomepageTest extends TestCase
         $editor = \Dom\HTMLDocument::createFromString($panel->querySelector('template')?->innerHTML ?? $panel->innerHTML, LIBXML_NOERROR);
         $paths = json_decode($panel->getAttribute('data-example-paths'), true);
         foreach ($paths as $language => $files) {
-            $this->assertCount(5, array_unique($files));
-            $this->assertSame('settings/data.yml', $files[1]);
-            $this->assertSame($language === 'stata' ? 'do/measurements.do' : 'settings/connections.yml', $files[3]);
+            $this->assertCount(6, array_unique($files));
+            $this->assertStringContainsString('/plot.', $files[0]);
+            $this->assertSame('settings/data.yml', $files[2]);
+            $this->assertSame($language === 'stata' ? 'do/measurements.do' : 'settings/connections.yml', $files[4]);
             foreach ($files as $file) {
                 $this->assertNotNull($editor->querySelector("[data-project-source-language=\"$language\"][data-project-source=\"$file\"]"));
             }
@@ -79,7 +88,13 @@ class HomepageTest extends TestCase
     {
         config(['framework.stata_package' => true]);
 
-        $this->get('/')->assertSee('data-project-language="stata"', false);
+        $response = $this->get('/')->assertSee('data-project-language="stata"', false);
+        foreach (['r' => 'penguin-study', 'python' => 'penguin-study-python', 'stata' => 'penguin-study-stata'] as $language => $project) {
+            $response->assertSee('data-plot-link="'.$language.'"', false)
+                ->assertSee('data-model-link="'.$language.'"', false)
+                ->assertSee("https://framework.pub/@examples/$project/flipper-and-mass")
+                ->assertSee("https://framework.pub/@examples/$project/penguin-body-mass");
+        }
     }
 
     public function test_the_example_command_publishes_two_public_versions_that_open_signed_out(): void

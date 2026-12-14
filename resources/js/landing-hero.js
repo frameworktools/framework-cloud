@@ -110,7 +110,7 @@ for (const root of document.querySelectorAll('[data-landing-demo]')) {
             other.setAttribute('aria-selected', String(other === tab));
             other.tabIndex = other === tab ? 0 : -1;
         });
-        show(current);
+        show(current, 'code');
     }
     languageTabs.forEach((tab, index) => {
         tab.addEventListener('click', () => setLanguage(tab));
